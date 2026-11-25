@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/adrian/bfg/services/igdb/internal/api"
+	"github.com/cortez117/BFG-list/services/igdb/internal/api"
 )
 
 func main() {
