@@ -1,0 +1,3 @@
+# Keep LF line endings on every platform. The files run in Linux containers,
+# where stray CR characters break shell scripts and some tools.
+* text=auto eol=lf

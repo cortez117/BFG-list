@@ -1,0 +1,57 @@
+# Local development stack. Start it with: docker compose up --build
+# Settings come from .env (copy .env.example); the defaults below also work without one.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bfg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bfg}
+      POSTGRES_DB: ${POSTGRES_DB:-bfg}
+    ports:
+      # Host port 5433, because a local Postgres install often already uses 5432.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  tracker:
+    build: ./services/tracker
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://${POSTGRES_USER:-bfg}:${POSTGRES_PASSWORD:-bfg}@postgres:5432/${POSTGRES_DB:-bfg}?sslmode=disable
+      IGDB_SERVICE_URL: http://igdb:8081
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  igdb:
+    build: ./services/igdb
+    environment:
+      PORT: "8081"
+      TWITCH_CLIENT_ID: ${TWITCH_CLIENT_ID:-}
+      TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
+    # Internal service: only reachable from other containers and, for debugging, from this machine.
+    ports:
+      - "127.0.0.1:8081:8081"
+
+  web:
+    build: ./web
+    environment:
+      TRACKER_URL: http://tracker:8080
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    depends_on:
+      - tracker
+
+volumes:
+  pgdata:
