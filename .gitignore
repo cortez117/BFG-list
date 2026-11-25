@@ -19,3 +19,6 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Personal planning notes (kept locally, not tracked)
+BFG-Requirements

@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: planning · Source notes: [`BFG-Requirements`](../BFG-Requirements) (kept as the original)
+> Status: M0 complete
 
 ## 1. Overview & goals
 
@@ -294,7 +294,6 @@ Query parameters for `GET /api/playthroughs`:
 
 ```
 BFG/
-├── BFG-Requirements          # original notes
 ├── docs/SPEC.md              # this file
 ├── docker-compose.yml
 ├── .env.example

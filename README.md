@@ -3,7 +3,6 @@
 A personal video game tracker, built to learn full-stack development with Go and React.
 
 - Spec and roadmap: [docs/SPEC.md](docs/SPEC.md)
-- Original notes: [BFG-Requirements](BFG-Requirements)
 
 ## Run it locally
 
