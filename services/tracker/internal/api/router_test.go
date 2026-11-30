@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/cortez117/BFG-list/services/tracker/internal/store"
 	"github.com/cortez117/BFG-list/services/tracker/internal/testdb"
 )
@@ -16,7 +19,34 @@ import (
 // newTestRouter returns the real router backed by its own empty database.
 func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
-	return NewRouter(store.New(testdb.New(t)), slog.New(slog.DiscardHandler))
+	router, _ := newTestRouterAndDB(t)
+	return router
+}
+
+// newTestRouterAndDB also returns the database, for tests that need to set up or
+// check rows that no endpoint reaches.
+func newTestRouterAndDB(t *testing.T) (http.Handler, *pgxpool.Pool) {
+	t.Helper()
+	pool := testdb.New(t)
+	return NewRouter(store.New(pool), slog.New(slog.DiscardHandler)), pool
+}
+
+// execSQL runs setup statements against the test database.
+func execSQL(t *testing.T, pool *pgxpool.Pool, sql string) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), sql); err != nil {
+		t.Fatalf("setup SQL: %v", err)
+	}
+}
+
+// countRows returns how many rows a table has.
+func countRows(t *testing.T, pool *pgxpool.Pool, table string) int {
+	t.Helper()
+	var count int
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table).Scan(&count); err != nil {
+		t.Fatalf("count %s: %v", table, err)
+	}
+	return count
 }
 
 // send makes a request against the router without opening a network port.

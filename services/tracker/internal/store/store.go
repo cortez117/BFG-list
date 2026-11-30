@@ -12,8 +12,10 @@ import (
 
 // Errors the API layer can recognise with errors.Is and turn into HTTP statuses.
 var (
-	ErrNotFound     = errors.New("not found")
-	ErrUnknownGenre = errors.New("unknown genre")
+	ErrNotFound        = errors.New("not found")
+	ErrUnknownGenre    = errors.New("unknown genre")
+	ErrUnknownGame     = errors.New("unknown game")
+	ErrUnknownPlatform = errors.New("unknown platform")
 )
 
 // Store reads and writes the tracker's data. It hides the generated sqlc types,

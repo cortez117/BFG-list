@@ -15,8 +15,6 @@ import (
 // Limits on what a game may contain.
 const (
 	maxNameLength        = 200
-	minReleaseYear       = 1950
-	maxReleaseYear       = 2100
 	maxTimeToBeatMinutes = 1_000_000
 )
 
@@ -37,11 +35,6 @@ type updateGameRequest struct {
 	TimeToBeatMinutes optional[int]     `json:"time_to_beat_minutes"`
 	GenreIDs          optional[[]int64] `json:"genre_ids"`
 }
-
-// inputError is a problem with what the client sent; its text is shown to them.
-type inputError string
-
-func (e inputError) Error() string { return string(e) }
 
 func (h *handler) listGames(w http.ResponseWriter, r *http.Request) {
 	games, err := h.store.ListGames(r.Context())
@@ -176,6 +169,9 @@ func validateGame(fields *store.GameFields) error {
 	if utf8.RuneCountInString(fields.Name) > maxNameLength {
 		return inputError(fmt.Sprintf("name must be at most %d characters", maxNameLength))
 	}
+	if err := checkText("name", fields.Name); err != nil {
+		return err
+	}
 
 	if fields.CoverURL != nil {
 		// Only web addresses: the UI will use this as an image source.
@@ -185,8 +181,8 @@ func validateGame(fields *store.GameFields) error {
 		}
 	}
 
-	if y := fields.ReleaseYear; y != nil && (*y < minReleaseYear || *y > maxReleaseYear) {
-		return inputError(fmt.Sprintf("release_year must be between %d and %d", minReleaseYear, maxReleaseYear))
+	if y := fields.ReleaseYear; y != nil && (*y < minYear || *y > maxYear) {
+		return inputError(fmt.Sprintf("release_year must be between %d and %d", minYear, maxYear))
 	}
 
 	if m := fields.TimeToBeatMinutes; m != nil && (*m < 1 || *m > maxTimeToBeatMinutes) {

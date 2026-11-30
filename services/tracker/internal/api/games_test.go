@@ -1,14 +1,11 @@
 package api
 
 import (
-	"context"
-	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/cortez117/BFG-list/services/tracker/internal/store"
-	"github.com/cortez117/BFG-list/services/tracker/internal/testdb"
 )
 
 const fullGame = `{
@@ -105,6 +102,7 @@ func TestGameRequestErrors(t *testing.T) {
 	}{
 		{"missing name", "POST", "/api/games", `{}`, 400},
 		{"blank name", "POST", "/api/games", `{"name": "   "}`, 400},
+		{"zero character in name", "POST", "/api/games", `{"name": "a\u0000b"}`, 400},
 		{"name too long", "POST", "/api/games", `{"name": "` + strings.Repeat("a", 201) + `"}`, 400},
 		{"empty body", "POST", "/api/games", "", 400},
 		{"broken JSON", "POST", "/api/games", `{"name":`, 400},
@@ -148,19 +146,14 @@ func TestGameRequestErrors(t *testing.T) {
 }
 
 func TestDeleteGame(t *testing.T) {
-	// The test keeps the pool so it can reach tables that have no endpoint yet.
-	pool := testdb.New(t)
-	router := NewRouter(store.New(pool), slog.New(slog.DiscardHandler))
+	router, pool := newTestRouterAndDB(t)
 	createTestGame(t, router, fullGame)
 	createTestGame(t, router, `{"name": "Keep me", "genre_ids": [1]}`)
 
 	// Give each game a playthrough with one note.
-	_, err := pool.Exec(context.Background(), `
-		INSERT INTO playthroughs (user_id, game_id) VALUES (1, 1), (1, 2);
-		INSERT INTO playthrough_notes (playthrough_id, body) SELECT id, 'a note' FROM playthroughs;`)
-	if err != nil {
-		t.Fatalf("add playthroughs: %v", err)
-	}
+	createTestPlaythrough(t, router, `{"game_id": 1}`)
+	createTestPlaythrough(t, router, `{"game_id": 2}`)
+	execSQL(t, pool, "INSERT INTO playthrough_notes (playthrough_id, body) SELECT id, 'a note' FROM playthroughs")
 
 	rec := send(t, router, http.MethodDelete, "/api/games/1", "")
 	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
@@ -172,11 +165,7 @@ func TestDeleteGame(t *testing.T) {
 
 	// Only the other game's data may remain.
 	for _, table := range []string{"game_genres", "playthroughs", "playthrough_notes"} {
-		var count int
-		if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table).Scan(&count); err != nil {
-			t.Fatalf("count %s: %v", table, err)
-		}
-		if count != 1 {
+		if count := countRows(t, pool, table); count != 1 {
 			t.Errorf("%s has %d rows, want 1", table, count)
 		}
 	}

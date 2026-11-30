@@ -188,6 +188,12 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 | `PATCH /api/playthroughs/{id}` | Update some fields, such as status, dates, rating or final thoughts |
 | `DELETE /api/playthroughs/{id}` | Delete a playthrough and its notes |
 
+The body for `POST /api/playthroughs` is shown below. Only `game_id` is required, and `status` defaults to `backlog`. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, and `null` clears an optional one. Changing `game_id` moves the playthrough, with its notes, to another game.
+
+```json
+{ "game_id": 7, "platform_id": 3, "status": "completed", "started_on": "2026-09-01", "completed_on": "2026-10-15", "rating": 9.0, "final_thoughts": "Best of the year." }
+```
+
 **Playthrough notes**
 
 | Method & path | Purpose |

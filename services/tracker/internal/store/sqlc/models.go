@@ -5,7 +5,7 @@
 package sqlc
 
 import (
-	"github.com/jackc/pgx/v5/pgtype"
+	"time"
 )
 
 type Game struct {
@@ -16,8 +16,8 @@ type Game struct {
 	ReleaseYear       *int16
 	TimeToBeatMinutes *int32
 	TimeToBeatSource  *string
-	CreatedAt         pgtype.Timestamptz
-	UpdatedAt         pgtype.Timestamptz
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 type GameGenre struct {
@@ -41,25 +41,25 @@ type Playthrough struct {
 	GameID        int64
 	PlatformID    *int64
 	Status        string
-	StartedOn     pgtype.Date
-	CompletedOn   pgtype.Date
-	Rating        pgtype.Numeric
+	StartedOn     *time.Time
+	CompletedOn   *time.Time
+	Rating        *float64
 	FinalThoughts *string
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type PlaythroughNote struct {
 	ID            int64
 	PlaythroughID int64
-	NotedAt       pgtype.Timestamptz
+	NotedAt       time.Time
 	Body          string
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type User struct {
 	ID        int64
 	Username  string
-	CreatedAt pgtype.Timestamptz
+	CreatedAt time.Time
 }
