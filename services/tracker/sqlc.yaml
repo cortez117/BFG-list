@@ -1,0 +1,15 @@
+# sqlc reads the schema (from the migrations) and the SQL in queries/, then
+# writes type-safe Go into internal/store/sqlc. Regenerate after editing either:
+#   docker compose run --rm sqlc
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: queries
+    gen:
+      go:
+        package: sqlc
+        out: internal/store/sqlc
+        sql_package: pgx/v5
+        # Nullable columns become pointers (*string, *int32), where nil means NULL.
+        emit_pointers_for_null_types: true

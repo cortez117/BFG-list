@@ -41,6 +41,16 @@ The commands use shell syntax (Git Bash). In PowerShell, set the variable first 
 
 tracker-service applies any new database migrations each time it starts.
 
+## Database code
+
+The SQL lives in `services/tracker/queries/`, and `sqlc` generates Go from it into
+`services/tracker/internal/store/sqlc/`. Don't edit the generated files. After changing a query or
+adding a migration, regenerate them and commit the result:
+
+```sh
+docker compose run --rm sqlc
+```
+
 ## Tests
 
 Tests run in Docker, so they need nothing but Docker Desktop:

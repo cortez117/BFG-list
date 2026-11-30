@@ -54,7 +54,7 @@ func run(logger *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           api.NewRouter(),
+		Handler:           api.NewRouter(store.New(pool), logger),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

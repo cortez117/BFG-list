@@ -1,16 +1,95 @@
 package api
 
 import (
+	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/cortez117/BFG-list/services/tracker/internal/store"
+	"github.com/cortez117/BFG-list/services/tracker/internal/testdb"
 )
 
-func TestHealth(t *testing.T) {
+// newTestRouter returns the real router backed by its own empty database.
+func newTestRouter(t *testing.T) http.Handler {
+	t.Helper()
+	return NewRouter(store.New(testdb.New(t)), slog.New(slog.DiscardHandler))
+}
+
+// send makes a request against the router without opening a network port.
+func send(t *testing.T, router http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
 	rec := httptest.NewRecorder()
-	NewRouter().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	router.ServeHTTP(rec, httptest.NewRequest(method, path, reader))
+	return rec
+}
+
+// decode checks the status code and parses the JSON response into a T.
+func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, wantStatus int) T {
+	t.Helper()
+	if rec.Code != wantStatus {
+		t.Fatalf("status = %d, want %d; body: %s", rec.Code, wantStatus, rec.Body)
+	}
+	var out T
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("response is not valid JSON: %v; body: %s", err, rec.Body)
+	}
+	return out
+}
+
+func TestHealth(t *testing.T) {
+	// Health needs no database.
+	router := NewRouter(nil, slog.New(slog.DiscardHandler))
+
+	rec := send(t, router, http.MethodGet, "/health", "")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /health = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
+
+func TestRoutingErrorsUseTheErrorFormat(t *testing.T) {
+	router := NewRouter(nil, slog.New(slog.DiscardHandler))
+
+	t.Run("unknown path", func(t *testing.T) {
+		rec := send(t, router, http.MethodGet, "/api/nothing", "")
+
+		body := decode[errorBody](t, rec, http.StatusNotFound)
+		if body.Error.Code != "not_found" {
+			t.Errorf("code = %q, want not_found", body.Error.Code)
+		}
+	})
+
+	t.Run("wrong method", func(t *testing.T) {
+		rec := send(t, router, http.MethodDelete, "/api/genres", "")
+
+		body := decode[errorBody](t, rec, http.StatusMethodNotAllowed)
+		if body.Error.Code != "method_not_allowed" {
+			t.Errorf("code = %q, want method_not_allowed", body.Error.Code)
+		}
+		if allow := rec.Header().Get("Allow"); !strings.Contains(allow, http.MethodGet) {
+			t.Errorf("Allow header = %q, want it to list GET", allow)
+		}
+	})
+}
+
+func TestLookups(t *testing.T) {
+	router := newTestRouter(t)
+
+	genres := decode[[]store.Genre](t, send(t, router, http.MethodGet, "/api/genres", ""), http.StatusOK)
+	if len(genres) == 0 || genres[0].ID == 0 || genres[0].Name == "" {
+		t.Errorf("genres = %+v, want the seeded list", genres)
+	}
+
+	platforms := decode[[]store.Platform](t, send(t, router, http.MethodGet, "/api/platforms", ""), http.StatusOK)
+	if len(platforms) == 0 || platforms[0].ID == 0 || platforms[0].Name == "" {
+		t.Errorf("platforms = %+v, want the seeded list", platforms)
 	}
 }

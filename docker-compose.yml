@@ -74,6 +74,16 @@ services:
       postgres:
         condition: service_healthy
 
+  # Regenerates the Go database code from the SQL files:
+  #   docker compose run --rm sqlc
+  sqlc:
+    image: sqlc/sqlc:1.31.1
+    profiles: ["tools"]
+    working_dir: /src
+    command: generate
+    volumes:
+      - ./services/tracker:/src
+
   igdb-test:
     image: golang:1.26-alpine
     profiles: ["test"]
