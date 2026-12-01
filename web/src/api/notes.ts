@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { jsonBody, request } from './client'
-import { playthroughsQuery } from './playthroughs'
+import { allPlaythroughsKey } from './playthroughs'
 import type { Note, NoteInput } from './types'
 
 // A playthrough's notes arrive inside the playthrough, and the list shows how many
 // there are. So after any change to the notes, refetch every playthrough query:
 // the key ['playthroughs'] matches the list and each single playthrough.
 function refreshPlaythroughs(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: playthroughsQuery.queryKey })
+  return queryClient.invalidateQueries({ queryKey: allPlaythroughsKey })
 }
 
 export function useCreateNote(playthroughId: number) {

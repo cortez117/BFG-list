@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { jsonBody, request } from './client'
-import { playthroughsQuery } from './playthroughs'
+import { allPlaythroughsKey } from './playthroughs'
 import type { Game, GameInput } from './types'
 
 /**
@@ -45,7 +45,7 @@ export function useUpdateGame(id: number) {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: gamesQuery.queryKey, exact: true }),
         // Playthroughs include their game, so they are out of date too.
-        queryClient.invalidateQueries({ queryKey: playthroughsQuery.queryKey }),
+        queryClient.invalidateQueries({ queryKey: allPlaythroughsKey }),
       ])
     },
   })
@@ -59,7 +59,7 @@ export function useDeleteGame(id: number) {
       // The game no longer exists, so forget it rather than fetching it again.
       queryClient.removeQueries({ queryKey: gameQuery(id).queryKey })
       // Its playthroughs were deleted with it.
-      queryClient.removeQueries({ queryKey: playthroughsQuery.queryKey })
+      queryClient.removeQueries({ queryKey: allPlaythroughsKey })
       return queryClient.invalidateQueries({ queryKey: gamesQuery.queryKey, exact: true })
     },
   })

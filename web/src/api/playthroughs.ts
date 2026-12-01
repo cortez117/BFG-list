@@ -1,12 +1,24 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { jsonBody, request } from './client'
+import { listQueryString, type ListOptions } from '../playthroughs/listOptions'
 import type { PlaythroughDetail, PlaythroughInput, PlaythroughSummary } from './types'
 
-/** Every playthrough. The page sorts them into years itself. */
-export const playthroughsQuery = queryOptions({
-  queryKey: ['playthroughs'],
-  queryFn: ({ signal }) => request<PlaythroughSummary[]>('/api/playthroughs', { signal }),
-})
+/** Starts the key of everything about playthroughs, so one call can refresh or drop it all. */
+export const allPlaythroughsKey = ['playthroughs']
+/** Starts the key of every list, whatever its sorting and filters. */
+const playthroughListsKey = [...allPlaythroughsKey, 'list']
+
+/**
+ * The playthroughs, sorted and filtered by the server. The options are part of the
+ * key, so each combination is cached on its own. The page sorts them into years.
+ */
+export function playthroughsQuery(options: ListOptions) {
+  return queryOptions({
+    queryKey: [...playthroughListsKey, options],
+    queryFn: ({ signal }) =>
+      request<PlaythroughSummary[]>(`/api/playthroughs${listQueryString(options)}`, { signal }),
+  })
+}
 
 export function playthroughQuery(id: number) {
   return queryOptions({
@@ -21,7 +33,7 @@ export function useCreatePlaythrough() {
     mutationFn: (input: PlaythroughInput) =>
       request<PlaythroughDetail>('/api/playthroughs', jsonBody('POST', input)),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: playthroughsQuery.queryKey, exact: true }),
+      queryClient.invalidateQueries({ queryKey: playthroughListsKey }),
   })
 }
 
@@ -32,7 +44,7 @@ export function useUpdatePlaythrough(id: number) {
       request<PlaythroughDetail>(`/api/playthroughs/${id}`, jsonBody('PATCH', changes)),
     onSuccess: (playthrough) => {
       queryClient.setQueryData(playthroughQuery(id).queryKey, playthrough)
-      return queryClient.invalidateQueries({ queryKey: playthroughsQuery.queryKey, exact: true })
+      return queryClient.invalidateQueries({ queryKey: playthroughListsKey })
     },
   })
 }
@@ -43,7 +55,7 @@ export function useDeletePlaythrough(id: number) {
     mutationFn: () => request<void>(`/api/playthroughs/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: playthroughQuery(id).queryKey })
-      return queryClient.invalidateQueries({ queryKey: playthroughsQuery.queryKey, exact: true })
+      return queryClient.invalidateQueries({ queryKey: playthroughListsKey })
     },
   })
 }
