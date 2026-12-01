@@ -28,7 +28,12 @@ func newTestRouter(t *testing.T) http.Handler {
 func newTestRouterAndDB(t *testing.T) (http.Handler, *pgxpool.Pool) {
 	t.Helper()
 	pool := testdb.New(t)
-	return NewRouter(store.New(pool), slog.New(slog.DiscardHandler)), pool
+	return NewRouter(store.New(pool), discardLogger()), pool
+}
+
+// discardLogger keeps test output free of log lines.
+func discardLogger() *slog.Logger {
+	return slog.New(slog.DiscardHandler)
 }
 
 // execSQL runs setup statements against the test database.
@@ -76,7 +81,7 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, wantStatus int)
 
 func TestHealth(t *testing.T) {
 	// Health needs no database.
-	router := NewRouter(nil, slog.New(slog.DiscardHandler))
+	router := NewRouter(nil, discardLogger())
 
 	rec := send(t, router, http.MethodGet, "/health", "")
 
@@ -86,7 +91,7 @@ func TestHealth(t *testing.T) {
 }
 
 func TestRoutingErrorsUseTheErrorFormat(t *testing.T) {
-	router := NewRouter(nil, slog.New(slog.DiscardHandler))
+	router := NewRouter(nil, discardLogger())
 
 	t.Run("unknown path", func(t *testing.T) {
 		rec := send(t, router, http.MethodGet, "/api/nothing", "")

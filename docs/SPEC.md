@@ -203,11 +203,14 @@ The body for `POST /api/playthroughs` is shown below. Only `game_id` is required
 | `PATCH /api/playthroughs/{id}/notes/{noteId}` | Edit a note's text or date |
 | `DELETE /api/playthroughs/{id}/notes/{noteId}` | Delete a note |
 
-Query parameters for `GET /api/playthroughs`:
-- `sort` is one of `rating`, `time_to_beat`, `started_on`, `completed_on`, `name`, `platform` or `genre`
-- `order` is `asc` or `desc`
-- `genre`, `platform` and `status` filter the list, and each can be repeated
-- `started_year` and `completed_year` filter by year
+Query parameters for `GET /api/playthroughs`, for example `?status=completed&sort=rating&order=desc`:
+- `sort` is one of `rating`, `time_to_beat`, `started_on`, `completed_on`, `name`, `platform` or `genre`. Without it the newest entry comes first
+- `order` is `asc` or `desc`. It defaults to `asc` when `sort` is given and `desc` otherwise
+- `genre` (genre id), `platform` (platform id) and `status` filter the list, and each can be repeated
+- `started_year` and `completed_year` filter by year, one value each
+- Repeated values of one filter are alternatives, while different filters must all match
+- Playthroughs with nothing to sort by (no rating, say) come last in both directions. Ties are ordered by game name. A game with several genres sorts by the first one alphabetically
+- An unknown parameter or a bad value is a 400 error
 
 **Games**
 

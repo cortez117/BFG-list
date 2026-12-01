@@ -4,6 +4,14 @@
 -- sqlc.embed(p) puts all of a table's columns into one nested Go struct. The
 -- platform needs a LEFT JOIN because a playthrough may not have one.
 
+-- Filters: an empty list or a NULL year switches that filter off. Values within
+-- one list are alternatives (OR); the different filters must all match (AND).
+--
+-- Sorting: a parameter cannot stand in for a column name, so CASE picks the
+-- value to sort by. A CASE has a single type, hence one each for numbers, dates
+-- and text. Only the one matching sort_by is non-NULL, and each needs its own
+-- ascending and descending line. Rows without the value always come last, and
+-- name then id break ties.
 -- name: ListPlaythroughs :many
 SELECT sqlc.embed(p),
        sqlc.embed(g),
@@ -12,8 +20,49 @@ SELECT sqlc.embed(p),
 FROM playthroughs p
 JOIN games g ON g.id = p.game_id
 LEFT JOIN platforms pl ON pl.id = p.platform_id
-WHERE p.user_id = $1
-ORDER BY p.id DESC;
+CROSS JOIN LATERAL (
+    SELECT
+        CASE sqlc.arg(sort_by)::text
+            WHEN 'added' THEN p.id
+            WHEN 'rating' THEN p.rating
+            WHEN 'time_to_beat' THEN g.time_to_beat_minutes
+        END AS number_key,
+        CASE sqlc.arg(sort_by)::text
+            WHEN 'started_on' THEN p.started_on
+            WHEN 'completed_on' THEN p.completed_on
+        END AS date_key,
+        CASE sqlc.arg(sort_by)::text
+            WHEN 'name' THEN lower(g.name)
+            WHEN 'platform' THEN lower(pl.name)
+            -- A game with several genres sorts by the first one alphabetically.
+            WHEN 'genre' THEN (SELECT min(lower(gn.name))
+                               FROM game_genres gg
+                               JOIN genres gn ON gn.id = gg.genre_id
+                               WHERE gg.game_id = g.id)
+        END AS text_key
+) AS sort
+WHERE p.user_id = sqlc.arg(user_id)
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0
+       OR p.status = ANY(sqlc.arg(statuses)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(platform_ids)::bigint[]), 0) = 0
+       OR p.platform_id = ANY(sqlc.arg(platform_ids)::bigint[]))
+  AND (coalesce(cardinality(sqlc.arg(genre_ids)::bigint[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM game_genres gg
+                  WHERE gg.game_id = p.game_id
+                    AND gg.genre_id = ANY(sqlc.arg(genre_ids)::bigint[])))
+  AND (sqlc.narg(started_year)::int IS NULL
+       OR EXTRACT(YEAR FROM p.started_on) = sqlc.narg(started_year)::int)
+  AND (sqlc.narg(completed_year)::int IS NULL
+       OR EXTRACT(YEAR FROM p.completed_on) = sqlc.narg(completed_year)::int)
+ORDER BY
+    CASE WHEN NOT sqlc.arg(descending)::boolean THEN sort.number_key END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(descending)::boolean THEN sort.number_key END DESC NULLS LAST,
+    CASE WHEN NOT sqlc.arg(descending)::boolean THEN sort.date_key END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(descending)::boolean THEN sort.date_key END DESC NULLS LAST,
+    CASE WHEN NOT sqlc.arg(descending)::boolean THEN sort.text_key END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(descending)::boolean THEN sort.text_key END DESC NULLS LAST,
+    lower(g.name),
+    p.id;
 
 -- name: GetPlaythrough :one
 SELECT sqlc.embed(p),

@@ -42,7 +42,12 @@ type playthroughRequest struct {
 }
 
 func (h *handler) listPlaythroughs(w http.ResponseWriter, r *http.Request) {
-	list, err := h.store.ListPlaythroughs(r.Context(), currentUserID)
+	query, err := parseListQuery(r.URL.RawQuery)
+	if err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	list, err := h.store.ListPlaythroughs(r.Context(), currentUserID, query)
 	if err != nil {
 		h.serverError(w, r, err)
 		return

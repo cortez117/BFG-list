@@ -56,9 +56,43 @@ type PlaythroughFields struct {
 	FinalThoughts *string
 }
 
-// ListPlaythroughs returns a user's playthroughs, newest entry first.
-func (s *Store) ListPlaythroughs(ctx context.Context, userID int64) ([]PlaythroughSummary, error) {
-	rows, err := s.queries.ListPlaythroughs(ctx, userID)
+// Values of PlaythroughQuery.SortBy. The list query knows these names.
+const (
+	SortAdded       = "added" // the order the playthroughs were recorded in
+	SortRating      = "rating"
+	SortTimeToBeat  = "time_to_beat"
+	SortStartedOn   = "started_on"
+	SortCompletedOn = "completed_on"
+	SortName        = "name"
+	SortPlatform    = "platform"
+	SortGenre       = "genre"
+)
+
+// PlaythroughQuery says which playthroughs to list and in what order. An empty
+// slice or a nil year means "do not filter on this".
+type PlaythroughQuery struct {
+	Statuses      []string
+	PlatformIDs   []int64
+	GenreIDs      []int64
+	StartedYear   *int
+	CompletedYear *int
+	SortBy        string
+	Descending    bool
+}
+
+// ListPlaythroughs returns the user's playthroughs that match the query.
+// Playthroughs with no value to sort by come last in either direction.
+func (s *Store) ListPlaythroughs(ctx context.Context, userID int64, query PlaythroughQuery) ([]PlaythroughSummary, error) {
+	rows, err := s.queries.ListPlaythroughs(ctx, sqlc.ListPlaythroughsParams{
+		UserID:        userID,
+		Statuses:      query.Statuses,
+		PlatformIds:   query.PlatformIDs,
+		GenreIds:      query.GenreIDs,
+		StartedYear:   convert[int32](query.StartedYear),
+		CompletedYear: convert[int32](query.CompletedYear),
+		SortBy:        query.SortBy,
+		Descending:    query.Descending,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list playthroughs: %w", err)
 	}

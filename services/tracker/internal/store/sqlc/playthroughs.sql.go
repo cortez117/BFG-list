@@ -147,9 +147,61 @@ SELECT p.id, p.user_id, p.game_id, p.platform_id, p.status, p.started_on, p.comp
 FROM playthroughs p
 JOIN games g ON g.id = p.game_id
 LEFT JOIN platforms pl ON pl.id = p.platform_id
-WHERE p.user_id = $1
-ORDER BY p.id DESC
+CROSS JOIN LATERAL (
+    SELECT
+        CASE $1::text
+            WHEN 'added' THEN p.id
+            WHEN 'rating' THEN p.rating
+            WHEN 'time_to_beat' THEN g.time_to_beat_minutes
+        END AS number_key,
+        CASE $1::text
+            WHEN 'started_on' THEN p.started_on
+            WHEN 'completed_on' THEN p.completed_on
+        END AS date_key,
+        CASE $1::text
+            WHEN 'name' THEN lower(g.name)
+            WHEN 'platform' THEN lower(pl.name)
+            -- A game with several genres sorts by the first one alphabetically.
+            WHEN 'genre' THEN (SELECT min(lower(gn.name))
+                               FROM game_genres gg
+                               JOIN genres gn ON gn.id = gg.genre_id
+                               WHERE gg.game_id = g.id)
+        END AS text_key
+) AS sort
+WHERE p.user_id = $2
+  AND (coalesce(cardinality($3::text[]), 0) = 0
+       OR p.status = ANY($3::text[]))
+  AND (coalesce(cardinality($4::bigint[]), 0) = 0
+       OR p.platform_id = ANY($4::bigint[]))
+  AND (coalesce(cardinality($5::bigint[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM game_genres gg
+                  WHERE gg.game_id = p.game_id
+                    AND gg.genre_id = ANY($5::bigint[])))
+  AND ($6::int IS NULL
+       OR EXTRACT(YEAR FROM p.started_on) = $6::int)
+  AND ($7::int IS NULL
+       OR EXTRACT(YEAR FROM p.completed_on) = $7::int)
+ORDER BY
+    CASE WHEN NOT $8::boolean THEN sort.number_key END ASC NULLS LAST,
+    CASE WHEN $8::boolean THEN sort.number_key END DESC NULLS LAST,
+    CASE WHEN NOT $8::boolean THEN sort.date_key END ASC NULLS LAST,
+    CASE WHEN $8::boolean THEN sort.date_key END DESC NULLS LAST,
+    CASE WHEN NOT $8::boolean THEN sort.text_key END ASC NULLS LAST,
+    CASE WHEN $8::boolean THEN sort.text_key END DESC NULLS LAST,
+    lower(g.name),
+    p.id
 `
+
+type ListPlaythroughsParams struct {
+	SortBy        string
+	UserID        int64
+	Statuses      []string
+	PlatformIds   []int64
+	GenreIds      []int64
+	StartedYear   *int32
+	CompletedYear *int32
+	Descending    bool
+}
 
 type ListPlaythroughsRow struct {
 	Playthrough  Playthrough
@@ -163,8 +215,25 @@ type ListPlaythroughsRow struct {
 //
 // sqlc.embed(p) puts all of a table's columns into one nested Go struct. The
 // platform needs a LEFT JOIN because a playthrough may not have one.
-func (q *Queries) ListPlaythroughs(ctx context.Context, userID int64) ([]ListPlaythroughsRow, error) {
-	rows, err := q.db.Query(ctx, listPlaythroughs, userID)
+// Filters: an empty list or a NULL year switches that filter off. Values within
+// one list are alternatives (OR); the different filters must all match (AND).
+//
+// Sorting: a parameter cannot stand in for a column name, so CASE picks the
+// value to sort by. A CASE has a single type, hence one each for numbers, dates
+// and text. Only the one matching sort_by is non-NULL, and each needs its own
+// ascending and descending line. Rows without the value always come last, and
+// name then id break ties.
+func (q *Queries) ListPlaythroughs(ctx context.Context, arg ListPlaythroughsParams) ([]ListPlaythroughsRow, error) {
+	rows, err := q.db.Query(ctx, listPlaythroughs,
+		arg.SortBy,
+		arg.UserID,
+		arg.Statuses,
+		arg.PlatformIds,
+		arg.GenreIds,
+		arg.StartedYear,
+		arg.CompletedYear,
+		arg.Descending,
+	)
 	if err != nil {
 		return nil, err
 	}
