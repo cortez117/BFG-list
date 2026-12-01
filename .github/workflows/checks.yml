@@ -56,5 +56,7 @@ jobs:
         run: docker compose build web
       - name: Lint
         run: docker compose run --rm --no-deps web npm run lint
+      - name: Test
+        run: docker compose run --rm --no-deps web npm test
       - name: Type check and build
         run: docker compose run --rm --no-deps web npm run build

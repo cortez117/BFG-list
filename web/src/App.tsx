@@ -1,24 +1,22 @@
-import { useEffect, useState } from 'react'
-import './App.css'
+import { Route, Routes } from 'react-router'
+import { Layout } from './components/Layout'
+import { GamesPage } from './pages/GamesPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { PlaythroughsPage } from './pages/PlaythroughsPage'
 
-type Status = 'checking' | 'up' | 'down'
-
-function App() {
-  const [status, setStatus] = useState<Status>('checking')
-
-  useEffect(() => {
-    fetch('/health')
-      .then((res) => setStatus(res.ok ? 'up' : 'down'))
-      .catch(() => setStatus('down'))
-  }, [])
-
+/**
+ * Which page each address shows. The router itself is set up by the caller: the
+ * real one in main.tsx, an in-memory one in tests.
+ */
+export function App() {
   return (
-    <main>
-      <h1>BFG</h1>
-      <p>Game tracker</p>
-      <p data-testid="tracker-status">tracker-service: {status}</p>
-    </main>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<PlaythroughsPage />} />
+        <Route path="games" element={<GamesPage />} />
+        {/* "*" matches any address the routes above did not. */}
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   )
 }
-
-export default App

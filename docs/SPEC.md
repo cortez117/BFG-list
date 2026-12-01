@@ -26,6 +26,11 @@ Because of goal 2, some choices here (microservices from day one, the standard l
   - a **notes log**: dated entries added while playing, which can be edited or deleted
   - final thoughts
 - **Replays are allowed.** A game can have several playthroughs, for example on a second platform or years later.
+- **Browse by year.** The home page shows one year's playthroughs, opening on the current year, with tabs for other years. A playthrough appears under every year it was played:
+  - with both dates, every year from the start to the completion
+  - still `playing`, every year from the start to the current one
+  - with only one date, that date's year
+  - with no dates, as most `backlog` entries are, under a **No date** tab
 - **Game details** are shared by every playthrough of that game: name, cover art, release year, genres, and time to beat.
 - **Add games by searching IGDB.** Type a name, choose a result, and the name, cover, genres, release year and time to beat are filled in.
 - **Manual entry and override.** A game can be added by hand without IGDB. Time to beat can always be entered or overridden by hand, for example when IGDB has no data.
@@ -307,6 +312,8 @@ The body for `POST /api/games` is shown below. Only `name` is required. `PATCH` 
 | Frontend | React + Vite + TypeScript | Fast development loop, with types that mirror the API |
 | Data fetching | TanStack Query | Handles caching, loading and error states |
 | Routing (web) | React Router | Standard choice |
+| Styling | Tailwind CSS | Style components with small classes in the markup |
+| Web testing | Vitest + React Testing Library | Test pages the way a person uses them |
 | Local orchestration | Docker Compose | Runs all services together with one command |
 
 ## 7. Repo layout
@@ -342,7 +349,7 @@ Each milestone ends with a **done when** check. That check is how the milestone 
 |---|---|---|---|
 | **M0** | Setup | Git repo, folder layout, `docker-compose.yml` with Postgres, both Go services starting up, Vite app created | `docker compose up` starts everything. Both services return 200 from `/health`, and the React page loads |
 | **M1** | Tracker CRUD | Migrations and seed data (user 1, common platforms and genres), sqlc queries, game, playthrough and notes endpoints with manual entry only, sort and filter, the error format, handler tests | Every endpoint works with `curl`, including sort and filter, and `go test ./...` passes |
-| **M2** | React UI | A playthrough list with sort and filter controls, a form to add and edit playthroughs (game chosen by hand), a playthrough detail page with the notes log (add, edit, delete entries), delete, and loading and error states | You can enter, edit, sort and delete real games entirely from the browser |
+| **M2** | React UI | A playthrough list shown a year at a time, with sort and filter controls, pages to add, edit and delete games, a form to add and edit playthroughs (game chosen by hand), a playthrough detail page with the notes log (add, edit, delete entries), delete, and loading and error states | You can enter, edit, sort and delete real games entirely from the browser |
 | **M3** | igdb-service | Twitch token handling, search and details endpoints, caching, rate limiting. Tracker's search endpoint and import by `igdb_id`. A search-to-add flow in the UI with covers. Manual time-to-beat override | Searching a title and choosing a result adds it with a cover, genres and time to beat (or prompts for one). When igdb-service is down, the rest of the app still works |
 | **M4** | Polish & stats | Input validation on both sides, empty states, a stats page (completed per year, average rating, time per genre) | Bad input shows a clear message, and the stats page matches the data |
 | **M5** | Multi-user | Sign-up and login (sessions or JWT, decided at the time), `/api/users`, scoping every query to the logged-in user. Optional API gateway | Two accounts see separate lists, and requests without login are rejected |
