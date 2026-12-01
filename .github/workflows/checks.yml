@@ -1,0 +1,60 @@
+# Checks every pull request, and main after a merge. Each step runs a docker
+# compose command that also works on your own machine, so tool versions are set in
+# one place (docker-compose.yml and the Dockerfiles).
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The jobs only need to read the code.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run it replaces.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+# Jobs run in parallel, each on a fresh machine.
+jobs:
+  tracker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generated database code is up to date
+        run: docker compose run --rm sqlc diff
+      # gofmt reports unformatted files but still succeeds, so fail if it lists any.
+      - name: Formatting
+        run: docker compose run --rm --no-deps tracker-test sh -c 'files=$(gofmt -l .) && echo "$files" && test -z "$files"'
+      - name: Vet
+        run: docker compose run --rm --no-deps tracker-test go vet ./...
+      # Starts Postgres first, because tracker-test depends on it.
+      - name: Test
+        run: docker compose run --rm tracker-test
+
+  igdb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Formatting
+        run: docker compose run --rm igdb-test sh -c 'files=$(gofmt -l .) && echo "$files" && test -z "$files"'
+      - name: Vet
+        run: docker compose run --rm igdb-test go vet ./...
+      - name: Test
+        run: docker compose run --rm igdb-test
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install packages
+        run: docker compose build web
+      - name: Lint
+        run: docker compose run --rm --no-deps web npm run lint
+      - name: Type check and build
+        run: docker compose run --rm --no-deps web npm run build

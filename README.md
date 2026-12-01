@@ -65,5 +65,9 @@ To pass other options to Go, give the whole command, for example
 
 Each database test creates and drops its own temporary database.
 
+GitHub Actions runs these tests on every pull request and on `main`, along with formatting, `go vet`,
+a check that the database code is up to date, and a lint and build of the web app. See
+[checks.yml](.github/workflows/checks.yml).
+
 Where Windows allows it, `go test ./...` inside a service folder also works. Windows Smart App
 Control blocks the unsigned test programs that Go builds, which is why Docker is the default here.
