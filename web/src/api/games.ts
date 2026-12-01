@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { jsonBody, request } from './client'
+import { playthroughsQuery } from './playthroughs'
 import type { Game, GameInput } from './types'
 
 /**
@@ -41,7 +42,11 @@ export function useUpdateGame(id: number) {
     onSuccess: (game) => {
       // The response is the saved game, so it can go straight into the cache.
       queryClient.setQueryData(gameQuery(id).queryKey, game)
-      return queryClient.invalidateQueries({ queryKey: gamesQuery.queryKey, exact: true })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: gamesQuery.queryKey, exact: true }),
+        // Playthroughs include their game, so they are out of date too.
+        queryClient.invalidateQueries({ queryKey: playthroughsQuery.queryKey }),
+      ])
     },
   })
 }
@@ -53,6 +58,8 @@ export function useDeleteGame(id: number) {
     onSuccess: () => {
       // The game no longer exists, so forget it rather than fetching it again.
       queryClient.removeQueries({ queryKey: gameQuery(id).queryKey })
+      // Its playthroughs were deleted with it.
+      queryClient.removeQueries({ queryKey: playthroughsQuery.queryKey })
       return queryClient.invalidateQueries({ queryKey: gamesQuery.queryKey, exact: true })
     },
   })

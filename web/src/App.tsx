@@ -1,8 +1,10 @@
 import { Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { EditGamePage } from './pages/EditGamePage'
+import { EditPlaythroughPage } from './pages/EditPlaythroughPage'
 import { GamesPage } from './pages/GamesPage'
 import { NewGamePage } from './pages/NewGamePage'
+import { NewPlaythroughPage } from './pages/NewPlaythroughPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaythroughsPage } from './pages/PlaythroughsPage'
 
@@ -15,6 +17,8 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<PlaythroughsPage />} />
+        <Route path="playthroughs/new" element={<NewPlaythroughPage />} />
+        <Route path="playthroughs/:playthroughId/edit" element={<EditPlaythroughPage />} />
         <Route path="games" element={<GamesPage />} />
         <Route path="games/new" element={<NewGamePage />} />
         {/* ":gameId" matches any value, which the page reads with useParams. */}

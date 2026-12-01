@@ -3,21 +3,23 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { gameQuery, useDeleteGame, useUpdateGame } from '../api/games'
 import type { Game, GameInput } from '../api/types'
+import { changedFields } from '../changedFields'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageHeading } from '../components/PageHeading'
 import { LoadError, Loading } from '../components/StatusMessages'
 import { buttonStyles } from '../components/styles'
-import { changedFields, toFormValues, toGameInput } from '../games/formValues'
+import { toFormValues, toGameInput } from '../games/formValues'
 import { GameForm } from '../games/GameForm'
+import { parseId } from '../parseId'
 import { NotFoundPage } from './NotFoundPage'
 
 export function EditGamePage() {
   // The ":gameId" part of the address, always as text.
-  const { gameId = '' } = useParams()
-  if (!/^[1-9]\d*$/.test(gameId)) return <NotFoundPage />
+  const id = parseId(useParams().gameId)
+  if (id === null) return <NotFoundPage />
 
   // A new key for each game gives each its own fresh state.
-  return <LoadGame key={gameId} id={Number(gameId)} />
+  return <LoadGame key={id} id={id} />
 }
 
 // Waits for the game, so that the form can start with its values.

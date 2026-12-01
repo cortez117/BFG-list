@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { changedFields } from '../changedFields'
 import { bareGame, fullGame } from '../test/data'
-import { changedFields, toFormValues, toGameInput } from './formValues'
+import { toFormValues, toGameInput } from './formValues'
 
 const blank = toFormValues()
 

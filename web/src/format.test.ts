@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration } from './format'
+import { formatDate, formatDuration, formatRating } from './format'
+
+describe('formatDate', () => {
+  it("writes a date the reader's way", () => {
+    expect(formatDate('2026-01-01', 'en-US')).toBe('Jan 1, 2026')
+    expect(formatDate('2026-12-31', 'en-GB')).toBe('31 Dec 2026')
+  })
+
+  it('shows a missing date as unknown', () => {
+    expect(formatDate(null)).toBe('—')
+  })
+})
+
+describe('formatRating', () => {
+  it.each([
+    [null, '—'],
+    [0, '0.0'],
+    [9, '9.0'],
+    [8.7, '8.7'],
+    [10, '10.0'],
+  ])('formats %s as %s', (rating, expected) => {
+    expect(formatRating(rating)).toBe(expected)
+  })
+})
 
 describe('formatDuration', () => {
   // it.each runs one test per row, like a table-driven test in Go.

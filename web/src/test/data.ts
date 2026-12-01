@@ -1,5 +1,10 @@
 // Sample API data shared by the tests.
-import type { Game, Genre } from '../api/types'
+import type { Game, Genre, Platform, PlaythroughDetail, PlaythroughSummary } from '../api/types'
+
+export const platforms: Platform[] = [
+  { id: 2, name: 'Mac' },
+  { id: 1, name: 'PC' },
+]
 
 export const genres: Genre[] = [
   { id: 1, name: 'Adventure' },
@@ -29,4 +34,26 @@ export const bareGame: Game = {
   genres: [],
   time_to_beat_minutes: null,
   time_to_beat_source: null,
+}
+
+/** A completed playthrough in the list; pass only what a test cares about. */
+export function summary(changes: Partial<PlaythroughSummary> = {}): PlaythroughSummary {
+  return {
+    id: 1,
+    status: 'completed',
+    platform: platforms[1],
+    started_on: '2026-09-01',
+    completed_on: '2026-10-15',
+    rating: 9,
+    final_thoughts: 'Great.',
+    game: fullGame,
+    notes_count: 0,
+    ...changes,
+  }
+}
+
+/** The same playthrough as the API returns it on its own. */
+export function detail(changes: Partial<PlaythroughDetail> = {}): PlaythroughDetail {
+  const { notes_count: _, ...playthrough } = summary()
+  return { ...playthrough, notes: [], ...changes }
 }

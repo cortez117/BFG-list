@@ -38,16 +38,3 @@ export function toGameInput(values: GameFormValues): GameInput {
     genre_ids: [...values.genreIds].sort((a, b) => a - b),
   }
 }
-
-/**
- * The fields that differ, which is all an update should send. The API marks any
- * time to beat it receives as entered by hand, so sending an unchanged one would
- * wrongly relabel a value that came from IGDB.
- */
-export function changedFields(before: GameInput, after: GameInput): Partial<GameInput> {
-  const changed = Object.entries(after).filter(
-    // Comparing as JSON also handles the list of genre ids.
-    ([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof GameInput]),
-  )
-  return Object.fromEntries(changed)
-}

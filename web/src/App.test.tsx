@@ -4,6 +4,7 @@ import { jsonResponse, renderApp, stubFetch } from './test/utils'
 
 describe('navigation', () => {
   it('opens on the playthroughs page', () => {
+    stubFetch().mockImplementation(async () => jsonResponse([]))
     renderApp('/')
 
     expect(screen.getByRole('heading', { name: 'Playthroughs' })).toBeInTheDocument()
