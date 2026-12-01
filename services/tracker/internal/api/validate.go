@@ -1,6 +1,10 @@
 package api
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+	"unicode/utf8"
+)
 
 // Years accepted for release years and playthrough dates.
 const (
@@ -13,8 +17,13 @@ type inputError string
 
 func (e inputError) Error() string { return string(e) }
 
-// checkText rejects the zero character, which Postgres cannot store in text.
-func checkText(field, text string) error {
+// checkText rejects text that is too long, or that contains the zero character,
+// which Postgres cannot store.
+func checkText(field, text string, maxLength int) error {
+	// A rune is one character; len(text) would count bytes instead.
+	if utf8.RuneCountInString(text) > maxLength {
+		return inputError(fmt.Sprintf("%s must be at most %d characters", field, maxLength))
+	}
 	if strings.ContainsRune(text, 0) {
 		return inputError(field + " cannot contain the zero character")
 	}

@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: M0 complete
+> Status: M1 complete
 
 ## 1. Overview & goals
 
@@ -202,6 +202,8 @@ The body for `POST /api/playthroughs` is shown below. Only `game_id` is required
 | `POST /api/playthroughs/{id}/notes` | Add a note: `{ "body": "...", "noted_at"?: "2026-11-20T21:00:00Z" }`. `noted_at` defaults to now |
 | `PATCH /api/playthroughs/{id}/notes/{noteId}` | Edit a note's text or date |
 | `DELETE /api/playthroughs/{id}/notes/{noteId}` | Delete a note |
+
+A note's `body` is required and holds up to 10,000 characters. `noted_at` is a date and time with a time zone, and responses give it in UTC. `PATCH` takes either field or both.
 
 Query parameters for `GET /api/playthroughs`, for example `?status=completed&sort=rating&order=desc`:
 - `sort` is one of `rating`, `time_to_beat`, `started_on`, `completed_on`, `name`, `platform` or `genre`. Without it the newest entry comes first

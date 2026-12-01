@@ -27,6 +27,11 @@ func NewRouter(st *store.Store, logger *slog.Logger) http.Handler {
 	mux.HandleFunc("PATCH /api/playthroughs/{id}", h.updatePlaythrough)
 	mux.HandleFunc("DELETE /api/playthroughs/{id}", h.deletePlaythrough)
 
+	mux.HandleFunc("GET /api/playthroughs/{id}/notes", h.listNotes)
+	mux.HandleFunc("POST /api/playthroughs/{id}/notes", h.createNote)
+	mux.HandleFunc("PATCH /api/playthroughs/{id}/notes/{noteId}", h.updateNote)
+	mux.HandleFunc("DELETE /api/playthroughs/{id}/notes/{noteId}", h.deleteNote)
+
 	mux.HandleFunc("GET /api/games", h.listGames)
 	mux.HandleFunc("POST /api/games", h.createGame)
 	mux.HandleFunc("GET /api/games/{id}", h.getGame)

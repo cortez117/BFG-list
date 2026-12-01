@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/cortez117/BFG-list/services/tracker/internal/store"
 )
@@ -166,10 +165,7 @@ func validateGame(fields *store.GameFields) error {
 	if fields.Name == "" {
 		return inputError("name is required")
 	}
-	if utf8.RuneCountInString(fields.Name) > maxNameLength {
-		return inputError(fmt.Sprintf("name must be at most %d characters", maxNameLength))
-	}
-	if err := checkText("name", fields.Name); err != nil {
+	if err := checkText("name", fields.Name, maxNameLength); err != nil {
 		return err
 	}
 

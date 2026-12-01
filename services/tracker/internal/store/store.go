@@ -16,6 +16,7 @@ var (
 	ErrUnknownGenre    = errors.New("unknown genre")
 	ErrUnknownGame     = errors.New("unknown game")
 	ErrUnknownPlatform = errors.New("unknown platform")
+	ErrNoteNotFound    = errors.New("note not found")
 )
 
 // Store reads and writes the tracker's data. It hides the generated sqlc types,

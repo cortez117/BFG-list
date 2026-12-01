@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/cortez117/BFG-list/services/tracker/internal/store"
 )
@@ -210,10 +209,7 @@ func validatePlaythrough(fields *store.PlaythroughFields) error {
 
 	if fields.FinalThoughts != nil {
 		text := strings.TrimSpace(*fields.FinalThoughts)
-		if utf8.RuneCountInString(text) > maxFinalThoughtsLength {
-			return inputError(fmt.Sprintf("final_thoughts must be at most %d characters", maxFinalThoughtsLength))
-		}
-		if err := checkText("final_thoughts", text); err != nil {
+		if err := checkText("final_thoughts", text, maxFinalThoughtsLength); err != nil {
 			return err
 		}
 		fields.FinalThoughts = &text

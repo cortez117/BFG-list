@@ -33,15 +33,9 @@ func parseListQuery(rawQuery string) (store.PlaythroughQuery, error) {
 	query := store.PlaythroughQuery{SortBy: store.SortAdded, Descending: true}
 	none := store.PlaythroughQuery{}
 
-	// url.Values is a map[string][]string, because a parameter can be repeated.
-	values, err := url.ParseQuery(rawQuery)
+	values, err := parseValues(rawQuery, listParams...)
 	if err != nil {
-		return none, inputError("the query string is not valid")
-	}
-	for name := range values {
-		if !slices.Contains(listParams, name) {
-			return none, inputError(fmt.Sprintf("unknown query parameter %q", name))
-		}
+		return none, err
 	}
 
 	sort, given, err := single(values, "sort")
@@ -56,15 +50,8 @@ func parseListQuery(rawQuery string) (store.PlaythroughQuery, error) {
 		query.SortBy, query.Descending = sort, false
 	}
 
-	order, given, err := single(values, "order")
-	if err != nil {
+	if query.Descending, err = descending(values, query.Descending); err != nil {
 		return none, err
-	}
-	if given {
-		if order != "asc" && order != "desc" {
-			return none, inputError("order must be asc or desc")
-		}
-		query.Descending = order == "desc"
 	}
 
 	for _, status := range values["status"] {
@@ -87,6 +74,46 @@ func parseListQuery(rawQuery string) (store.PlaythroughQuery, error) {
 		return none, err
 	}
 	return query, nil
+}
+
+// parseNotesQuery reads the query string of the notes list, which only takes
+// order. Notes are oldest first unless it says desc.
+func parseNotesQuery(rawQuery string) (newestFirst bool, err error) {
+	values, err := parseValues(rawQuery, "order")
+	if err != nil {
+		return false, err
+	}
+	return descending(values, false)
+}
+
+// parseValues splits up a query string, allowing only the named parameters. The
+// "..." lets a caller pass any number of names.
+func parseValues(rawQuery string, allowed ...string) (url.Values, error) {
+	// url.Values is a map[string][]string, because a parameter can be repeated.
+	values, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return nil, inputError("the query string is not valid")
+	}
+	for name := range values {
+		if !slices.Contains(allowed, name) {
+			return nil, inputError(fmt.Sprintf("unknown query parameter %q", name))
+		}
+	}
+	return values, nil
+}
+
+// descending reads the order parameter, returning byDefault if it is absent.
+func descending(values url.Values, byDefault bool) (bool, error) {
+	order, given, err := single(values, "order")
+	switch {
+	case err != nil:
+		return false, err
+	case !given:
+		return byDefault, nil
+	case order != "asc" && order != "desc":
+		return false, inputError("order must be asc or desc")
+	}
+	return order == "desc", nil
 }
 
 // single returns the value of a parameter that may be given at most once. given
