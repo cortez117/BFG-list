@@ -17,3 +17,12 @@ export interface Game {
   time_to_beat_minutes: number | null
   time_to_beat_source: 'igdb' | 'manual' | null
 }
+
+/** The parts of a game that can be sent to the API. */
+export interface GameInput {
+  name: string
+  release_year: number | null
+  cover_url: string | null
+  time_to_beat_minutes: number | null
+  genre_ids: number[]
+}

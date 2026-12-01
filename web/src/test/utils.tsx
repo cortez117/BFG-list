@@ -27,6 +27,37 @@ export function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
+/** A request the app made to the fake API. */
+export interface SentRequest {
+  method: string
+  path: string
+  body: unknown
+}
+
+/**
+ * A fake API for one test. Each route is written as "METHOD /path" and returns a
+ * response. The returned list records every request, in order.
+ */
+export function fakeApi(routes: Record<string, () => Response>): SentRequest[] {
+  const sent: SentRequest[] = []
+  stubFetch().mockImplementation(async (input, init) => {
+    const method = init?.method ?? 'GET'
+    const path = String(input)
+    const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined
+    sent.push({ method, path, body })
+
+    const route = routes[`${method} ${path}`]
+    if (route) return route()
+    return jsonResponse(apiError('not_found', `the test has no route ${method} ${path}`), 404)
+  })
+  return sent
+}
+
+/** The body of a failed API response. */
+export function apiError(code: string, message: string) {
+  return { error: { code, message } }
+}
+
 /**
  * Replaces the browser's fetch for one test, so no server is needed. Chain
  * mockImplementation calls on the result to say what it returns.

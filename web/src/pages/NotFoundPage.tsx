@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { PageHeading } from '../components/PageHeading'
+import { linkStyle } from '../components/styles'
 
 export function NotFoundPage() {
   return (
@@ -8,7 +9,7 @@ export function NotFoundPage() {
       <p>
         There is nothing at this address.{' '}
         {/* Link changes page without reloading the app; <a href> would reload it. */}
-        <Link to="/" className="text-violet-700 underline dark:text-violet-400">
+        <Link to="/" className={linkStyle}>
           Go to your playthroughs
         </Link>
         .

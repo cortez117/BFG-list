@@ -18,6 +18,15 @@ interface ErrorBody {
   error: { code: string; message: string }
 }
 
+/** The request options for sending a value as JSON. */
+export function jsonBody(method: 'POST' | 'PATCH', value: unknown): RequestInit {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(value),
+  }
+}
+
 // A "type guard": if it returns true, TypeScript treats the value as ErrorBody.
 function isErrorBody(body: unknown): body is ErrorBody {
   const error = (body as Partial<ErrorBody> | null)?.error
