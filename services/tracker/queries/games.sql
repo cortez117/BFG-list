@@ -1,0 +1,49 @@
+-- The comment above each query names the Go method sqlc generates.
+-- :one returns a single row, :many a slice, :exec nothing but an error.
+
+-- name: ListGames :many
+SELECT * FROM games ORDER BY lower(name), id;
+
+-- name: GetGame :one
+SELECT * FROM games WHERE id = $1;
+
+-- FOR UPDATE locks the row until the transaction ends, so two edits to the same
+-- game cannot overwrite each other.
+-- name: GetGameForUpdate :one
+SELECT * FROM games WHERE id = $1 FOR UPDATE;
+
+-- name: CreateGame :one
+INSERT INTO games (name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- name: UpdateGame :one
+UPDATE games
+SET name = $2,
+    cover_url = $3,
+    release_year = $4,
+    time_to_beat_minutes = $5,
+    time_to_beat_source = $6,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- The database also removes the game's genre links, playthroughs and notes
+-- (ON DELETE CASCADE). :execrows returns how many games were deleted.
+-- name: DeleteGame :execrows
+DELETE FROM games WHERE id = $1;
+
+-- Fetches the genres of many games in one query, instead of one query per game.
+-- name: ListGenresForGames :many
+SELECT gg.game_id, g.id, g.name
+FROM game_genres gg
+JOIN genres g ON g.id = gg.genre_id
+WHERE gg.game_id = ANY(sqlc.arg(game_ids)::bigint[])
+ORDER BY g.name;
+
+-- name: AddGameGenres :exec
+INSERT INTO game_genres (game_id, genre_id)
+SELECT sqlc.arg(game_id)::bigint, unnest(sqlc.arg(genre_ids)::bigint[]);
+
+-- name: DeleteGameGenres :exec
+DELETE FROM game_genres WHERE game_id = $1;

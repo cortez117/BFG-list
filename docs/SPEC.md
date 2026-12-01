@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: M0 complete
+> Status: M1 complete
 
 ## 1. Overview & goals
 
@@ -137,7 +137,7 @@ CREATE TABLE platforms (
 CREATE TABLE playthroughs (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    game_id         BIGINT NOT NULL REFERENCES games(id),
+    game_id         BIGINT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
     platform_id     BIGINT REFERENCES platforms(id),
     status          TEXT NOT NULL DEFAULT 'backlog'
                     CHECK (status IN ('backlog', 'playing', 'completed', 'dropped')),
@@ -169,6 +169,7 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 - **Platform belongs to the playthrough, not the game.** A game comes out on many platforms, but each run is played on one.
 - **Time to beat is stored as whole minutes**, which makes it easy to sort and compare. The `time_to_beat_source` column records whether the value came from IGDB or was entered by hand, so a refresh from IGDB never overwrites a manual value.
 - **Notes are a separate table** so each entry has its own date and can be edited or deleted on its own. `noted_at` is set by default but can be changed, so notes from a past session can be backdated. Deleting a playthrough deletes its notes.
+- **Deleting a game deletes its playthroughs** and their notes, so a game can always be removed. Games are shared by all users, so M5 has to decide who may delete one.
 - **Ratings use `NUMERIC(3,1)`**, so values like 8.5 are stored exactly, with no floating-point rounding.
 - **"Year started" and "year completed" are worked out from the dates** with `EXTRACT(YEAR FROM ...)` rather than stored separately.
 - **The two "relations" in the original notes are both answered by `playthroughs`.** "Which users played a game?" and "which games has a user played?" are both simple joins through it.
@@ -187,6 +188,12 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 | `PATCH /api/playthroughs/{id}` | Update some fields, such as status, dates, rating or final thoughts |
 | `DELETE /api/playthroughs/{id}` | Delete a playthrough and its notes |
 
+The body for `POST /api/playthroughs` is shown below. Only `game_id` is required, and `status` defaults to `backlog`. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, and `null` clears an optional one. Changing `game_id` moves the playthrough, with its notes, to another game.
+
+```json
+{ "game_id": 7, "platform_id": 3, "status": "completed", "started_on": "2026-09-01", "completed_on": "2026-10-15", "rating": 9.0, "final_thoughts": "Best of the year." }
+```
+
 **Playthrough notes**
 
 | Method & path | Purpose |
@@ -196,11 +203,16 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 | `PATCH /api/playthroughs/{id}/notes/{noteId}` | Edit a note's text or date |
 | `DELETE /api/playthroughs/{id}/notes/{noteId}` | Delete a note |
 
-Query parameters for `GET /api/playthroughs`:
-- `sort` is one of `rating`, `time_to_beat`, `started_on`, `completed_on`, `name`, `platform` or `genre`
-- `order` is `asc` or `desc`
-- `genre`, `platform` and `status` filter the list, and each can be repeated
-- `started_year` and `completed_year` filter by year
+A note's `body` is required and holds up to 10,000 characters. `noted_at` is a date and time with a time zone, and responses give it in UTC. `PATCH` takes either field or both.
+
+Query parameters for `GET /api/playthroughs`, for example `?status=completed&sort=rating&order=desc`:
+- `sort` is one of `rating`, `time_to_beat`, `started_on`, `completed_on`, `name`, `platform` or `genre`. Without it the newest entry comes first
+- `order` is `asc` or `desc`. It defaults to `asc` when `sort` is given and `desc` otherwise
+- `genre` (genre id), `platform` (platform id) and `status` filter the list, and each can be repeated
+- `started_year` and `completed_year` filter by year, one value each
+- Repeated values of one filter are alternatives, while different filters must all match
+- Playthroughs with nothing to sort by (no rating, say) come last in both directions. Ties are ordered by game name. A game with several genres sorts by the first one alphabetically
+- An unknown parameter or a bad value is a 400 error
 
 **Games**
 
@@ -210,7 +222,14 @@ Query parameters for `GET /api/playthroughs`:
 | `POST /api/games` | Add a game by hand, with no IGDB data |
 | `GET /api/games/{id}` | Get one game |
 | `PATCH /api/games/{id}` | Edit a game, such as a manual time-to-beat value (this sets the source to `manual`) |
+| `DELETE /api/games/{id}` | Delete a game, along with its playthroughs and their notes |
 | `GET /api/games/search?q=` | Search IGDB through igdb-service. Each result is marked if it's already in the catalog |
+
+The body for `POST /api/games` is shown below. Only `name` is required. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, `null` clears it, and `genre_ids` replaces the whole list.
+
+```json
+{ "name": "Example Game", "cover_url": "https://example.com/cover.jpg", "release_year": 2025, "time_to_beat_minutes": 2400, "genre_ids": [1, 16] }
+```
 
 **Lookups**
 

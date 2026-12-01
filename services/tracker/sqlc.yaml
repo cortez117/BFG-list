@@ -1,0 +1,32 @@
+# sqlc reads the schema (from the migrations) and the SQL in queries/, then
+# writes type-safe Go into internal/store/sqlc. Regenerate after editing either:
+#   docker compose run --rm sqlc
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: queries
+    gen:
+      go:
+        package: sqlc
+        out: internal/store/sqlc
+        sql_package: pgx/v5
+        # Nullable columns become pointers (*string, *int32), where nil means NULL.
+        emit_pointers_for_null_types: true
+        # Use plain Go types where the driver's own types are awkward to work with.
+        overrides:
+          - db_type: "pg_catalog.numeric"
+            nullable: true
+            go_type:
+              type: "float64"
+              pointer: true
+          - db_type: "date"
+            nullable: true
+            go_type:
+              import: "time"
+              type: "Time"
+              pointer: true
+          - db_type: "timestamptz"
+            go_type:
+              import: "time"
+              type: "Time"

@@ -23,10 +23,51 @@ Stop with `Ctrl+C`; `docker compose down` removes the containers (add `-v` to al
 
 ## Run without Docker
 
+tracker-service needs Postgres. The easiest way is to run just that part in Docker:
+`docker compose up -d postgres`. Then, each in its own terminal:
+
 ```sh
-cd services/tracker && go run ./cmd/tracker     # :8080
-cd services/igdb    && go run ./cmd/igdb        # :8081
-cd web && npm install && npm run dev            # :5173, proxies /api and /health to :8080
+# tracker-service on :8080
+cd services/tracker && DATABASE_URL="postgres://bfg:bfg@localhost:5433/bfg?sslmode=disable" go run ./cmd/tracker
+
+# igdb-service on :8081
+cd services/igdb && go run ./cmd/igdb
+
+# web app on :5173, forwards /api and /health to :8080
+cd web && npm install && npm run dev
 ```
 
-Tests: `go test ./...` inside each service folder.
+The commands use shell syntax (Git Bash). In PowerShell, set the variable first with `$env:DATABASE_URL = "..."`.
+
+tracker-service applies any new database migrations each time it starts.
+
+## Database code
+
+The SQL lives in `services/tracker/queries/`, and `sqlc` generates Go from it into
+`services/tracker/internal/store/sqlc/`. Don't edit the generated files. After changing a query or
+adding a migration, regenerate them and commit the result:
+
+```sh
+docker compose run --rm sqlc
+```
+
+## Tests
+
+Tests run in Docker, so they need nothing but Docker Desktop:
+
+```sh
+docker compose run --rm tracker-test     # starts Postgres if needed
+docker compose run --rm igdb-test
+```
+
+To pass other options to Go, give the whole command, for example
+`docker compose run --rm tracker-test go test -count=1 -v ./...`.
+
+Each database test creates and drops its own temporary database.
+
+GitHub Actions runs these tests on every pull request and on `main`, along with formatting, `go vet`,
+a check that the database code is up to date, and a lint and build of the web app. See
+[checks.yml](.github/workflows/checks.yml).
+
+Where Windows allows it, `go test ./...` inside a service folder also works. Windows Smart App
+Control blocks the unsigned test programs that Go builds, which is why Docker is the default here.

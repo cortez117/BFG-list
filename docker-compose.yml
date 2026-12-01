@@ -53,5 +53,51 @@ services:
     depends_on:
       - tracker
 
+  # Go tests run in Linux containers, so they behave the same on any machine and
+  # are not affected by local policies that block freshly built executables.
+  #   docker compose run --rm tracker-test
+  #   docker compose run --rm igdb-test
+  # The "test" profile keeps these out of a plain `docker compose up`.
+  tracker-test:
+    image: golang:1.26-alpine
+    profiles: ["test"]
+    working_dir: /src
+    command: go test -count=1 ./...
+    environment:
+      CGO_ENABLED: "0"
+      TEST_DATABASE_URL: postgres://${POSTGRES_USER:-bfg}:${POSTGRES_PASSWORD:-bfg}@postgres:5432/${POSTGRES_DB:-bfg}?sslmode=disable
+    volumes:
+      - ./services/tracker:/src
+      - gomodcache:/go/pkg/mod
+      - gobuildcache:/root/.cache/go-build
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Regenerates the Go database code from the SQL files:
+  #   docker compose run --rm sqlc
+  sqlc:
+    image: sqlc/sqlc:1.31.1
+    profiles: ["tools"]
+    working_dir: /src
+    command: generate
+    volumes:
+      - ./services/tracker:/src
+
+  igdb-test:
+    image: golang:1.26-alpine
+    profiles: ["test"]
+    working_dir: /src
+    command: go test -count=1 ./...
+    environment:
+      CGO_ENABLED: "0"
+    volumes:
+      - ./services/igdb:/src
+      - gomodcache:/go/pkg/mod
+      - gobuildcache:/root/.cache/go-build
+
 volumes:
   pgdata:
+  # Keep downloaded modules and compiled packages between test runs.
+  gomodcache:
+  gobuildcache:
