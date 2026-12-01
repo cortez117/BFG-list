@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: M1 complete
+> Status: M2 complete
 
 ## 1. Overview & goals
 
