@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDuration, formatRating } from './format'
+import { formatDate, formatDateTime, formatDuration, formatRating } from './format'
 
 describe('formatDate', () => {
   it("writes a date the reader's way", () => {
@@ -9,6 +9,15 @@ describe('formatDate', () => {
 
   it('shows a missing date as unknown', () => {
     expect(formatDate(null)).toBe('—')
+  })
+})
+
+describe('formatDateTime', () => {
+  it('shows the moment in the reader’s time zone', () => {
+    // Newer systems put a narrow no-break space before PM; compare with a plain one.
+    const text = formatDateTime('2026-09-03T21:10:00Z', 'en-US', 'Europe/Paris')
+
+    expect(text.replace(/\s/g, ' ')).toBe('Sep 3, 2026, 11:10 PM')
   })
 })
 

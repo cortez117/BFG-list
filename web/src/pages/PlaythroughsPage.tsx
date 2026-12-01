@@ -113,6 +113,7 @@ function PlaythroughTable({ playthroughs }: { playthroughs: PlaythroughSummary[]
             <th scope="col" className="py-2 pr-4 font-medium">Started</th>
             <th scope="col" className="py-2 pr-4 font-medium">Completed</th>
             <th scope="col" className="py-2 pr-4 font-medium">Rating</th>
+            <th scope="col" className="py-2 pr-4 font-medium">Notes</th>
             <th scope="col" className="py-2 font-medium">
               <span className="sr-only">Actions</span>
             </th>
@@ -121,12 +122,17 @@ function PlaythroughTable({ playthroughs }: { playthroughs: PlaythroughSummary[]
         <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
           {playthroughs.map((p) => (
             <tr key={p.id}>
-              <td className="py-2 pr-4 font-medium text-zinc-950 dark:text-white">{p.game.name}</td>
+              <td className="py-2 pr-4 font-medium">
+                <Link to={`/playthroughs/${p.id}`} className="text-zinc-950 hover:underline dark:text-white">
+                  {p.game.name}
+                </Link>
+              </td>
               <td className="py-2 pr-4">{p.platform?.name ?? unknownValue}</td>
               <td className="py-2 pr-4">{statusLabels[p.status]}</td>
               <td className="py-2 pr-4 whitespace-nowrap">{formatDate(p.started_on)}</td>
               <td className="py-2 pr-4 whitespace-nowrap">{formatDate(p.completed_on)}</td>
               <td className="py-2 pr-4">{formatRating(p.rating)}</td>
+              <td className="py-2 pr-4">{p.notes_count}</td>
               <td className="py-2 text-right">
                 <Link
                   to={`/playthroughs/${p.id}/edit`}

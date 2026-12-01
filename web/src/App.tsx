@@ -6,6 +6,7 @@ import { GamesPage } from './pages/GamesPage'
 import { NewGamePage } from './pages/NewGamePage'
 import { NewPlaythroughPage } from './pages/NewPlaythroughPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PlaythroughPage } from './pages/PlaythroughPage'
 import { PlaythroughsPage } from './pages/PlaythroughsPage'
 
 /**
@@ -18,6 +19,7 @@ export function App() {
       <Route element={<Layout />}>
         <Route index element={<PlaythroughsPage />} />
         <Route path="playthroughs/new" element={<NewPlaythroughPage />} />
+        <Route path="playthroughs/:playthroughId" element={<PlaythroughPage />} />
         <Route path="playthroughs/:playthroughId/edit" element={<EditPlaythroughPage />} />
         <Route path="games" element={<GamesPage />} />
         <Route path="games/new" element={<NewGamePage />} />

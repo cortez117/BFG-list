@@ -40,6 +40,11 @@ export function latestTab(playthrough: Dated, currentYear: number): YearTab {
   return yearsOf(playthrough, currentYear).at(-1) ?? 'none'
 }
 
+/** The address to show a playthrough under: its latest year's tab. */
+export function homePath(playthrough: Dated, currentYear: number): string {
+  return tabPath(latestTab(playthrough, currentYear), currentYear)
+}
+
 /**
  * The tabs to offer, newest year first and "none" last. The current year and the
  * selected tab are always there, even when empty.

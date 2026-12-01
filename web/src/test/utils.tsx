@@ -35,10 +35,11 @@ export interface SentRequest {
 }
 
 /**
- * A fake API for one test. Each route is written as "METHOD /path" and returns a
- * response. The returned list records every request, in order.
+ * A fake API for one test. Each route is written as "METHOD /path" and is given
+ * the request's JSON body, if it has one, and returns a response. The returned
+ * list records every request, in order.
  */
-export function fakeApi(routes: Record<string, () => Response>): SentRequest[] {
+export function fakeApi(routes: Record<string, (body?: unknown) => Response>): SentRequest[] {
   const sent: SentRequest[] = []
   stubFetch().mockImplementation(async (input, init) => {
     const method = init?.method ?? 'GET'
@@ -47,7 +48,7 @@ export function fakeApi(routes: Record<string, () => Response>): SentRequest[] {
     sent.push({ method, path, body })
 
     const route = routes[`${method} ${path}`]
-    if (route) return route()
+    if (route) return route(body)
     return jsonResponse(apiError('not_found', `the test has no route ${method} ${path}`), 404)
   })
   return sent

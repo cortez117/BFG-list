@@ -14,6 +14,15 @@ export function formatDate(date: string | null, locale?: string): string {
   return format.format(new Date(`${date}T00:00:00Z`))
 }
 
+/**
+ * Turns a moment such as "2026-09-03T21:10:00Z" into a date and time in the
+ * reader's time zone. The time zone and locale are only given by tests.
+ */
+export function formatDateTime(moment: string, locale?: string, timeZone?: string): string {
+  const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone })
+  return format.format(new Date(moment))
+}
+
 /** Ratings always show one decimal place, so 9 reads as "9.0". */
 export function formatRating(rating: number | null): string {
   return rating === null ? unknownValue : rating.toFixed(1)

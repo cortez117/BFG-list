@@ -26,5 +26,7 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     // Put back anything a test replaced, such as fetch.
     unstubGlobals: true,
+    // The same for environment variables, such as the time zone.
+    unstubEnvs: true,
   },
 })

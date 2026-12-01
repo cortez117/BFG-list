@@ -12,7 +12,7 @@ import { parseId } from '../parseId'
 import { toFormValues, toPlaythroughInput } from '../playthroughs/formValues'
 import { PlaythroughForm } from '../playthroughs/PlaythroughForm'
 import { useCurrentYear } from '../playthroughs/useCurrentYear'
-import { latestTab, tabPath } from '../playthroughs/years'
+import { homePath } from '../playthroughs/years'
 import { NotFoundPage } from './NotFoundPage'
 
 export function EditPlaythroughPage() {
@@ -47,7 +47,7 @@ function EditPlaythrough({ playthrough }: { playthrough: PlaythroughDetail }) {
   const navigate = useNavigate()
   const currentYear = useCurrentYear()
   /** The year tab a playthrough can be found under. */
-  const homeOf = (p: Playthrough) => tabPath(latestTab(p, currentYear), currentYear)
+  const homeOf = (p: Playthrough) => homePath(p, currentYear)
   const updatePlaythrough = useUpdatePlaythrough(playthrough.id)
   const deletePlaythrough = useDeletePlaythrough(playthrough.id)
   const [isConfirming, setIsConfirming] = useState(false)

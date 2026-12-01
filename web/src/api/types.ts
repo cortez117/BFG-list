@@ -50,6 +50,13 @@ export interface Note {
   body: string
 }
 
+/** The parts of a note that can be sent to the API. */
+export interface NoteInput {
+  body: string
+  /** A moment in time such as "2026-09-03T21:10:00Z". Left out, a new note is dated now. */
+  noted_at?: string
+}
+
 /** A single playthrough, with its notes. */
 export interface PlaythroughDetail extends Playthrough {
   notes: Note[]

@@ -61,7 +61,7 @@ describe('PlaythroughsPage', () => {
   })
 
   it('shows the details of each playthrough', async () => {
-    showLibrary('/', [summary()])
+    showLibrary('/', [summary({ notes_count: 3 })])
 
     const cells = within(await screen.findByRole('table')).getAllByRole('cell')
 
@@ -72,8 +72,18 @@ describe('PlaythroughsPage', () => {
       'Sep 1, 2026',
       'Oct 15, 2026',
       '9.0',
+      '3',
       'Edit',
     ])
+  })
+
+  it('links each game to its playthrough page', async () => {
+    showLibrary('/', [summary({ id: 7 })])
+
+    expect(await screen.findByRole('link', { name: 'Example Game' })).toHaveAttribute(
+      'href',
+      '/playthroughs/7',
+    )
   })
 
   it('switches year from the tabs', async () => {
