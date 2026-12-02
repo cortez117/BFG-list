@@ -1,0 +1,83 @@
+// These describe the JSON that tracker-service sends (docs/SPEC.md section 5).
+// TypeScript cannot check them against the server, so change them together with
+// the Go structs in services/tracker/internal/store.
+
+export interface Genre {
+  id: number
+  name: string
+}
+
+export interface Game {
+  id: number
+  igdb_id: number | null
+  name: string
+  cover_url: string | null
+  release_year: number | null
+  genres: Genre[]
+  time_to_beat_minutes: number | null
+  time_to_beat_source: 'igdb' | 'manual' | null
+}
+
+export interface Platform {
+  id: number
+  name: string
+}
+
+// "as const" keeps the exact strings, so the Status type can be made from them.
+export const statuses = ['backlog', 'playing', 'completed', 'dropped'] as const
+export type Status = (typeof statuses)[number] // 'backlog' | 'playing' | ...
+
+export interface Playthrough {
+  id: number
+  status: Status
+  platform: Platform | null
+  /** A date such as "2026-09-01", with no time of day. */
+  started_on: string | null
+  completed_on: string | null
+  rating: number | null
+  final_thoughts: string | null
+  game: Game
+}
+
+/** A playthrough as it appears in the list. */
+export interface PlaythroughSummary extends Playthrough {
+  notes_count: number
+}
+
+export interface Note {
+  id: number
+  noted_at: string
+  body: string
+}
+
+/** The parts of a note that can be sent to the API. */
+export interface NoteInput {
+  body: string
+  /** A moment in time such as "2026-09-03T21:10:00Z". Left out, a new note is dated now. */
+  noted_at?: string
+}
+
+/** A single playthrough, with its notes. */
+export interface PlaythroughDetail extends Playthrough {
+  notes: Note[]
+}
+
+/** The parts of a playthrough that can be sent to the API. */
+export interface PlaythroughInput {
+  game_id: number
+  platform_id: number | null
+  status: Status
+  started_on: string | null
+  completed_on: string | null
+  rating: number | null
+  final_thoughts: string | null
+}
+
+/** The parts of a game that can be sent to the API. */
+export interface GameInput {
+  name: string
+  release_year: number | null
+  cover_url: string | null
+  time_to_beat_minutes: number | null
+  genre_ids: number[]
+}

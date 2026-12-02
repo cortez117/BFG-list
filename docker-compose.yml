@@ -45,6 +45,8 @@ services:
     build: ./web
     environment:
       TRACKER_URL: http://tracker:8080
+      # So that saving a file updates the page; see web/vite.config.ts.
+      WATCH_POLLING: "true"
     ports:
       - "127.0.0.1:5173:5173"
     volumes:

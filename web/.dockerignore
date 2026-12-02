@@ -1,0 +1,3 @@
+# Never copy these into the image: the Dockerfile installs its own packages.
+node_modules
+dist

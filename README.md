@@ -21,6 +21,9 @@ docker compose up --build
 
 Stop with `Ctrl+C`; `docker compose down` removes the containers (add `-v` to also delete the database volume).
 
+Saved changes to the web app appear in the browser straight away. After adding or updating an npm
+package, run `docker compose up --build -V`, because `-V` replaces the container's old packages.
+
 ## Run without Docker
 
 tracker-service needs Postgres. The easiest way is to run just that part in Docker:
@@ -58,6 +61,7 @@ Tests run in Docker, so they need nothing but Docker Desktop:
 ```sh
 docker compose run --rm tracker-test     # starts Postgres if needed
 docker compose run --rm igdb-test
+docker compose run --rm --no-deps web npm test
 ```
 
 To pass other options to Go, give the whole command, for example
