@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { playthroughQuery } from '../api/playthroughs'
 import type { PlaythroughDetail } from '../api/types'
+import { Cover } from '../components/Cover'
 import { LoadError, Loading } from '../components/StatusMessages'
 import { buttonStyles, linkStyle } from '../components/styles'
 import { formatDate, formatDuration, formatRating, unknownValue } from '../format'
@@ -48,7 +49,10 @@ function Playthrough({ playthrough }: { playthrough: PlaythroughDetail }) {
         </Link>
       </p>
       <div className="flex items-start justify-between gap-4">
-        <h1 className="text-3xl font-semibold text-zinc-950 dark:text-white">{game.name}</h1>
+        <div className="flex items-center gap-4">
+          <Cover url={game.cover_url} className="h-32 w-24" />
+          <h1 className="text-3xl font-semibold text-zinc-950 dark:text-white">{game.name}</h1>
+        </div>
         <Link to={`/playthroughs/${playthrough.id}/edit`} className={buttonStyles.secondary}>
           Edit playthrough
         </Link>

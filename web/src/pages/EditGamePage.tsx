@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { gameQuery, useDeleteGame, useUpdateGame } from '../api/games'
 import type { Game, GameInput } from '../api/types'
 import { changedFields } from '../changedFields'
@@ -48,6 +48,8 @@ function EditGame({ game }: { game: Game }) {
   // The values the form opened with. useState keeps this first copy even if the
   // game is fetched again, so changes are measured against what was on screen.
   const [initialValues] = useState(() => toFormValues(game))
+  // Set by the page that imported the game, when IGDB had no time to beat.
+  const { state } = useLocation()
 
   function save(input: GameInput) {
     const changes = changedFields(toGameInput(initialValues), input)
@@ -65,6 +67,11 @@ function EditGame({ game }: { game: Game }) {
 
   return (
     <>
+      {state?.missingTimeToBeat && game.time_to_beat_minutes === null && (
+        <p role="status" className="mb-4 max-w-xl rounded-lg border border-violet-300 p-3 dark:border-violet-800">
+          {game.name} was added, but IGDB has no time to beat for it. Enter one below if you know it.
+        </p>
+      )}
       <GameForm
         initialValues={initialValues}
         submitLabel="Save changes"

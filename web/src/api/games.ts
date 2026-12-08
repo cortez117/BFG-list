@@ -60,6 +60,9 @@ export function useDeleteGame(id: number) {
       queryClient.removeQueries({ queryKey: gameQuery(id).queryKey })
       // Its playthroughs were deleted with it.
       queryClient.removeQueries({ queryKey: allPlaythroughsKey })
+      // IGDB searches may say we still have it. (The key is written out here because
+      // igdb.ts already imports from this file.)
+      queryClient.removeQueries({ queryKey: ['igdb-search'] })
       return queryClient.invalidateQueries({ queryKey: gamesQuery.queryKey, exact: true })
     },
   })

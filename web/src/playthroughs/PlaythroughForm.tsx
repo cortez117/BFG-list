@@ -2,11 +2,20 @@ import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { gamesQuery } from '../api/games'
+import { useImportGame } from '../api/igdb'
 import { platformsQuery } from '../api/lookups'
-import { statuses, type Game, type Platform, type PlaythroughInput, type Status } from '../api/types'
+import {
+  statuses,
+  type Game,
+  type IgdbResult,
+  type Platform,
+  type PlaythroughInput,
+  type Status,
+} from '../api/types'
 import { Field } from '../components/Field'
-import { Empty, LoadError, Loading, SaveError } from '../components/StatusMessages'
+import { LoadError, Loading, SaveError } from '../components/StatusMessages'
 import { buttonStyles, inputStyle, linkStyle } from '../components/styles'
+import { IgdbSearch } from '../games/IgdbSearch'
 import { toPlaythroughInput, type PlaythroughFormValues } from './formValues'
 import { statusLabels } from './statusLabels'
 
@@ -38,17 +47,6 @@ export function PlaythroughForm(props: PlaythroughFormProps) {
     )
   }
   if (games.isPending || platforms.isPending) return <Loading label="Loading the form…" />
-  if (games.data.length === 0) {
-    return (
-      <Empty>
-        A playthrough needs a game.{' '}
-        <Link to="/games/new" className={linkStyle}>
-          Add your first game
-        </Link>
-        .
-      </Empty>
-    )
-  }
   return <Fields {...props} games={games.data} platforms={platforms.data} />
 }
 
@@ -86,13 +84,7 @@ function Fields(props: FieldsProps) {
             ))}
           </select>
         </Field>
-        <p className="mt-1 text-sm">
-          Not listed?{' '}
-          <Link to="/games/new" className={linkStyle}>
-            Add it to your games
-          </Link>{' '}
-          first.
-        </p>
+        <FindGame onFound={(id) => set('gameId', String(id))} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -178,5 +170,54 @@ function Fields(props: FieldsProps) {
         </Link>
       </div>
     </form>
+  )
+}
+
+// For a game that is not in the dropdown. It stays on this page, so nothing typed
+// into the playthrough form is lost.
+function FindGame({ onFound }: { onFound: (gameId: number) => void }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const importGame = useImportGame()
+
+  function choose(gameId: number) {
+    onFound(gameId)
+    setIsOpen(false)
+  }
+
+  function pick(result: IgdbResult) {
+    if (result.game_id !== null) choose(result.game_id)
+    else importGame.mutate(result.igdb_id, { onSuccess: (game) => choose(game.id) })
+  }
+
+  const added = importGame.data
+  return (
+    <div className="mt-1 space-y-2">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+        className={`${linkStyle} cursor-pointer text-sm`}
+      >
+        {isOpen ? 'Close the search' : 'Not listed? Search IGDB'}
+      </button>
+      {isOpen && (
+        <div className="space-y-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+          <IgdbSearch onPick={pick} pickLabel="Choose" isBusy={importGame.isPending} />
+          {importGame.error && <SaveError title="Could not add the game" error={importGame.error} />}
+          <p className="text-sm">
+            Not on IGDB?{' '}
+            <Link to="/games/new" className={linkStyle}>
+              Add it by hand
+            </Link>{' '}
+            (this leaves the form).
+          </p>
+        </div>
+      )}
+      {added && added.time_to_beat_minutes === null && (
+        <p role="status" className="text-sm">
+          IGDB has no time to beat for {added.name}. You can add one later by editing the game.
+        </p>
+      )}
+    </div>
   )
 }

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { gamesQuery } from '../api/games'
 import type { Game } from '../api/types'
+import { Cover } from '../components/Cover'
 import { PageHeading } from '../components/PageHeading'
 import { Empty, LoadError, Loading } from '../components/StatusMessages'
 import { buttonStyles, linkStyle } from '../components/styles'
@@ -57,7 +58,12 @@ function GameTable({ games }: { games: Game[] }) {
           {games.map((game) => (
             // The key lets React match rows to games when the list changes.
             <tr key={game.id}>
-              <td className="py-2 pr-4 font-medium text-zinc-950 dark:text-white">{game.name}</td>
+              <td className="py-2 pr-4 font-medium text-zinc-950 dark:text-white">
+                <div className="flex items-center gap-3">
+                  <Cover url={game.cover_url} />
+                  {game.name}
+                </div>
+              </td>
               <td className="py-2 pr-4">{game.release_year ?? unknownValue}</td>
               <td className="py-2 pr-4">
                 {game.genres.map((genre) => genre.name).join(', ') || unknownValue}
