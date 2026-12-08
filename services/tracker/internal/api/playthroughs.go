@@ -40,6 +40,13 @@ type playthroughRequest struct {
 	FinalThoughts optional[string]  `json:"final_thoughts"`
 }
 
+// createPlaythroughRequest also allows an igdb_id in place of game_id, to import
+// the game and record a playthrough of it in one step.
+type createPlaythroughRequest struct {
+	playthroughRequest
+	IGDBID *int64 `json:"igdb_id"`
+}
+
 func (h *handler) listPlaythroughs(w http.ResponseWriter, r *http.Request) {
 	query, err := parseListQuery(r.URL.RawQuery)
 	if err != nil {
@@ -68,8 +75,19 @@ func (h *handler) getPlaythrough(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) createPlaythrough(w http.ResponseWriter, r *http.Request) {
-	var req playthroughRequest
+	var req createPlaythroughRequest
 	if !decodeJSON(w, r, &req) {
+		return
+	}
+	switch {
+	case req.IGDBID != nil && req.GameID.Set:
+		badRequest(w, "send game_id or igdb_id, not both")
+		return
+	case req.IGDBID != nil && *req.IGDBID < 1:
+		badRequest(w, "igdb_id must be a positive whole number")
+		return
+	case req.IGDBID == nil && !req.GameID.Set:
+		badRequest(w, "game_id or igdb_id is required")
 		return
 	}
 
@@ -80,7 +98,27 @@ func (h *handler) createPlaythrough(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	playthrough, err := h.store.CreatePlaythrough(r.Context(), currentUserID, fields)
+	// The request is known to be good before IGDB is asked for anything.
+	var imp *store.Import
+	if req.IGDBID != nil {
+		game, err := h.store.GameByIGDBID(r.Context(), *req.IGDBID)
+		switch {
+		case err == nil:
+			fields.GameID = game.ID
+		case errors.Is(err, store.ErrNotFound):
+			fetched, err := h.fetchImport(r.Context(), *req.IGDBID)
+			if err != nil {
+				h.igdbError(w, r, err)
+				return
+			}
+			imp = &fetched
+		default:
+			h.serverError(w, r, err)
+			return
+		}
+	}
+
+	playthrough, err := h.store.CreatePlaythrough(r.Context(), currentUserID, fields, imp)
 	if err != nil {
 		h.playthroughError(w, r, 0, err)
 		return
@@ -127,6 +165,9 @@ func (req playthroughRequest) apply(fields *store.PlaythroughFields) error {
 	if req.GameID.Set {
 		if req.GameID.Value == nil {
 			return inputError("game_id cannot be null")
+		}
+		if *req.GameID.Value < 1 {
+			return inputError("game_id must be a positive whole number")
 		}
 		fields.GameID = *req.GameID.Value
 	}
@@ -177,10 +218,6 @@ func parseDate(field string, value *string) (*store.Date, error) {
 // validatePlaythrough checks the values and tidies them: it trims the final
 // thoughts, and treats blank text as none.
 func validatePlaythrough(fields *store.PlaythroughFields) error {
-	if fields.GameID < 1 {
-		return inputError("game_id is required and must be a positive whole number")
-	}
-
 	if !slices.Contains(statuses, fields.Status) {
 		return inputError("status must be one of " + strings.Join(statuses, ", "))
 	}

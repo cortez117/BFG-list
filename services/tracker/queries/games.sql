@@ -47,3 +47,25 @@ SELECT sqlc.arg(game_id)::bigint, unnest(sqlc.arg(genre_ids)::bigint[]);
 
 -- name: DeleteGameGenres :exec
 DELETE FROM game_genres WHERE game_id = $1;
+
+-- name: GetGameByIGDBID :one
+SELECT * FROM games WHERE igdb_id = $1;
+
+-- name: ListGamesByIGDBIDs :many
+SELECT id, igdb_id FROM games WHERE igdb_id = ANY(sqlc.arg(igdb_ids)::bigint[]);
+
+-- Returns no row when the game was imported before.
+-- name: CreateImportedGame :one
+INSERT INTO games (igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (igdb_id) DO NOTHING
+RETURNING id;
+
+-- name: AddGenres :exec
+INSERT INTO genres (name)
+SELECT unnest(sqlc.arg(names)::text[])
+ON CONFLICT (name) DO NOTHING;
+
+-- name: AddGameGenresByName :exec
+INSERT INTO game_genres (game_id, genre_id)
+SELECT sqlc.arg(game_id)::bigint, id FROM genres WHERE name = ANY(sqlc.arg(names)::text[]);

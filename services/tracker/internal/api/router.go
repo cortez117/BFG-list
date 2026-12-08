@@ -11,12 +11,13 @@ import (
 // handler holds what the request handlers need. Its methods are the handlers.
 type handler struct {
 	store  *store.Store
+	igdb   IGDB
 	logger *slog.Logger
 }
 
 // NewRouter returns the HTTP handler for tracker-service.
-func NewRouter(st *store.Store, logger *slog.Logger) http.Handler {
-	h := &handler{store: st, logger: logger}
+func NewRouter(st *store.Store, igdb IGDB, logger *slog.Logger) http.Handler {
+	h := &handler{store: st, igdb: igdb, logger: logger}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
@@ -34,6 +35,7 @@ func NewRouter(st *store.Store, logger *slog.Logger) http.Handler {
 
 	mux.HandleFunc("GET /api/games", h.listGames)
 	mux.HandleFunc("POST /api/games", h.createGame)
+	mux.HandleFunc("GET /api/games/search", h.searchGames)
 	mux.HandleFunc("GET /api/games/{id}", h.getGame)
 	mux.HandleFunc("PATCH /api/games/{id}", h.updateGame)
 	mux.HandleFunc("DELETE /api/games/{id}", h.deleteGame)

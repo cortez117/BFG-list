@@ -17,8 +17,10 @@ const (
 	maxTimeToBeatMinutes = 1_000_000
 )
 
-// createGameRequest is the body of POST /api/games. Only name is required.
+// createGameRequest is the body of POST /api/games. Give either a name, with any
+// of the other details, or just an igdb_id to import the game from IGDB.
 type createGameRequest struct {
+	IGDBID            *int64  `json:"igdb_id"`
 	Name              string  `json:"name"`
 	CoverURL          *string `json:"cover_url"`
 	ReleaseYear       *int    `json:"release_year"`
@@ -63,6 +65,11 @@ func (h *handler) createGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.IGDBID != nil {
+		h.createImportedGame(w, r, req)
+		return
+	}
+
 	fields := store.GameFields{
 		Name:              req.Name,
 		CoverURL:          req.CoverURL,
@@ -83,6 +90,42 @@ func (h *handler) createGame(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Location", fmt.Sprintf("/api/games/%d", game.ID))
 	writeJSON(w, http.StatusCreated, game)
+}
+
+// createImportedGame adds a game from IGDB. Asking for one that is already in the
+// catalog is not an error: it answers 200 with that game, instead of 201.
+func (h *handler) createImportedGame(w http.ResponseWriter, r *http.Request, req createGameRequest) {
+	if req.Name != "" || req.CoverURL != nil || req.ReleaseYear != nil ||
+		req.TimeToBeatMinutes != nil || req.GenreIDs != nil {
+		badRequest(w, "with igdb_id, send no other fields; edit the game after it is added")
+		return
+	}
+	if *req.IGDBID < 1 {
+		badRequest(w, "igdb_id must be a positive whole number")
+		return
+	}
+
+	// Look in our own catalog first: that works even when IGDB does not.
+	game, err := h.store.GameByIGDBID(r.Context(), *req.IGDBID)
+	status := http.StatusOK
+	if errors.Is(err, store.ErrNotFound) {
+		imp, fetchErr := h.fetchImport(r.Context(), *req.IGDBID)
+		if fetchErr != nil {
+			h.igdbError(w, r, fetchErr)
+			return
+		}
+		var created bool
+		game, created, err = h.store.ImportGame(r.Context(), imp)
+		if created {
+			status = http.StatusCreated
+		}
+	}
+	if err != nil {
+		h.serverError(w, r, err)
+		return
+	}
+	w.Header().Set("Location", fmt.Sprintf("/api/games/%d", game.ID))
+	writeJSON(w, status, game)
 }
 
 func (h *handler) updateGame(w http.ResponseWriter, r *http.Request) {

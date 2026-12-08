@@ -55,7 +55,7 @@ func TestParseListQuery(t *testing.T) {
 
 func TestListQueryErrors(t *testing.T) {
 	// A bad query is rejected before the database is used, so none is needed.
-	router := NewRouter(nil, discardLogger())
+	router := NewRouter(nil, nil, discardLogger())
 
 	tests := []struct {
 		query       string

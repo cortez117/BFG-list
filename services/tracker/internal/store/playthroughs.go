@@ -122,10 +122,19 @@ func (s *Store) GetPlaythrough(ctx context.Context, userID, id int64) (Playthrou
 	return getPlaythrough(ctx, s.queries, userID, id)
 }
 
-// CreatePlaythrough records a new playthrough of a game for a user.
-func (s *Store) CreatePlaythrough(ctx context.Context, userID int64, fields PlaythroughFields) (PlaythroughDetail, error) {
+// CreatePlaythrough records a new playthrough of a game for a user. If imp is not
+// nil, that game is imported first and used instead of fields.GameID. Both happen
+// together or not at all.
+func (s *Store) CreatePlaythrough(ctx context.Context, userID int64, fields PlaythroughFields, imp *Import) (PlaythroughDetail, error) {
 	var created PlaythroughDetail
 	err := s.inTx(ctx, func(q *sqlc.Queries) error {
+		if imp != nil {
+			gameID, _, err := importGame(ctx, q, *imp)
+			if err != nil {
+				return err
+			}
+			fields.GameID = gameID
+		}
 		id, err := q.CreatePlaythrough(ctx, sqlc.CreatePlaythroughParams{
 			UserID:        userID,
 			GameID:        fields.GameID,

@@ -193,7 +193,7 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 | `PATCH /api/playthroughs/{id}` | Update some fields, such as status, dates, rating or final thoughts |
 | `DELETE /api/playthroughs/{id}` | Delete a playthrough and its notes |
 
-The body for `POST /api/playthroughs` is shown below. Only `game_id` is required, and `status` defaults to `backlog`. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, and `null` clears an optional one. Changing `game_id` moves the playthrough, with its notes, to another game.
+The body for `POST /api/playthroughs` is shown below. One of `game_id` or `igdb_id` is required, and `status` defaults to `backlog`. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, and `null` clears an optional one. Changing `game_id` moves the playthrough, with its notes, to another game.
 
 ```json
 { "game_id": 7, "platform_id": 3, "status": "completed", "started_on": "2026-09-01", "completed_on": "2026-10-15", "rating": 9.0, "final_thoughts": "Best of the year." }
@@ -224,13 +224,15 @@ Query parameters for `GET /api/playthroughs`, for example `?status=completed&sor
 | Method & path | Purpose |
 |---|---|
 | `GET /api/games` | List the games in the catalog |
-| `POST /api/games` | Add a game by hand, with no IGDB data |
+| `POST /api/games` | Add a game by hand, or import one by sending only `{ "igdb_id": 119133 }` (201, or 200 with the existing game if it was imported before) |
 | `GET /api/games/{id}` | Get one game |
 | `PATCH /api/games/{id}` | Edit a game, such as a manual time-to-beat value (this sets the source to `manual`) |
 | `DELETE /api/games/{id}` | Delete a game, along with its playthroughs and their notes |
-| `GET /api/games/search?q=` | Search IGDB through igdb-service. Each result is marked if it's already in the catalog |
+| `GET /api/games/search?q=` | Search IGDB through igdb-service. Each result has a `game_id` if it's already in the catalog, and `null` otherwise |
 
-The body for `POST /api/games` is shown below. Only `name` is required. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, `null` clears it, and `genre_ids` replaces the whole list.
+An import takes the name, cover, release year, genres and time to beat from IGDB. If IGDB can't be reached, searching and importing answer 502 and everything else keeps working.
+
+The body for adding by hand is shown below. Only `name` is required. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, `null` clears it, and `genre_ids` replaces the whole list.
 
 ```json
 { "name": "Example Game", "cover_url": "https://example.com/cover.jpg", "release_year": 2025, "time_to_beat_minutes": 2400, "genre_ids": [1, 16] }
