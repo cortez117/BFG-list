@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: M2 complete
+> Status: M3 complete
 
 ## 1. Overview & goals
 
@@ -293,7 +293,7 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
 | `GET /games/{igdbId}` | `{ igdb_id, name, release_year, cover_url, genres: [name], platforms: [name], time_to_beat_minutes \| null }` |
 | `GET /health` | Health check |
 
-**IGDB implementation notes.** Check these against the current IGDB docs when building M3.
+**IGDB implementation notes.** Checked against the real API while building M3.
 - **Getting a token:** use Twitch's client-credentials flow, `POST https://id.twitch.tv/oauth2/token`. Cache the token and refresh it before it expires.
 - **Making queries:** send `POST https://api.igdb.com/v4/<endpoint>` with headers `Client-ID` and `Authorization: Bearer <token>`. The request body is an Apicalypse query, for example `search "zelda"; fields name,cover.image_id,first_release_date; limit 10;`.
 - **Search results** leave out special editions, mods and updates, which otherwise crowd out (and can outrank) the game itself. DLC and expansions stay, since they can be tracked as playthroughs of their own.

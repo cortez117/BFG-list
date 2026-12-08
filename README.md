@@ -9,7 +9,7 @@ A personal video game tracker, built to learn full-stack development with Go and
 Requires Docker Desktop (running).
 
 ```sh
-cp .env.example .env      # optional; defaults work without it
+cp .env.example .env      # optional, but needed for IGDB search (see below)
 docker compose up --build
 ```
 
@@ -24,6 +24,23 @@ Stop with `Ctrl+C`; `docker compose down` removes the containers (add `-v` to al
 Saved changes to the web app appear in the browser straight away. After adding or updating an npm
 package, run `docker compose up --build -V`, because `-V` replaces the container's old packages.
 
+## IGDB search
+
+Searching for games needs free credentials from Twitch, which owns IGDB:
+
+1. Turn on two-factor authentication for your Twitch account.
+2. At https://dev.twitch.tv/console/apps, register an application with the redirect URL
+   `http://localhost` and the client type "Confidential".
+3. Put its client ID and a new client secret in `.env` as `TWITCH_CLIENT_ID` and
+   `TWITCH_CLIENT_SECRET`, then run `docker compose up -d`.
+
+Without them the app still works, and games can be added by hand. To check the credentials and the
+real IGDB (ordinary test runs use fakes):
+
+```sh
+docker compose run --rm -e TWITCH_LIVE=1 igdb-test
+```
+
 ## Run without Docker
 
 tracker-service needs Postgres. The easiest way is to run just that part in Docker:
@@ -33,7 +50,7 @@ tracker-service needs Postgres. The easiest way is to run just that part in Dock
 # tracker-service on :8080
 cd services/tracker && DATABASE_URL="postgres://bfg:bfg@localhost:5433/bfg?sslmode=disable" go run ./cmd/tracker
 
-# igdb-service on :8081
+# igdb-service on :8081 (set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET first; it does not read .env)
 cd services/igdb && go run ./cmd/igdb
 
 # web app on :5173, forwards /api and /health to :8080
