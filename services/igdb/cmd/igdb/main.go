@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/cortez117/BFG-list/services/igdb/internal/api"
+	"github.com/cortez117/BFG-list/services/igdb/internal/igdb"
+	"github.com/cortez117/BFG-list/services/igdb/internal/twitch"
 )
 
 func main() {
@@ -21,9 +23,18 @@ func main() {
 		port = "8081"
 	}
 
+	// Without credentials the service still starts, and says so when asked for a
+	// game. The rest of BFG works without IGDB.
+	clientID, secret := os.Getenv("TWITCH_CLIENT_ID"), os.Getenv("TWITCH_CLIENT_SECRET")
+	if clientID == "" || secret == "" {
+		logger.Warn("TWITCH_CLIENT_ID or TWITCH_CLIENT_SECRET is not set: IGDB lookups will fail")
+	}
+	tokens := twitch.NewTokenSource(clientID, secret, twitch.DefaultTokenURL)
+	client := igdb.NewClient(clientID, igdb.DefaultBaseURL, tokens)
+
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           api.NewRouter(),
+		Handler:           api.NewRouter(client, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

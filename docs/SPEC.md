@@ -294,6 +294,7 @@ The body for `POST /api/games` is shown below. Only `name` is required. `PATCH` 
 **IGDB implementation notes.** Check these against the current IGDB docs when building M3.
 - **Getting a token:** use Twitch's client-credentials flow, `POST https://id.twitch.tv/oauth2/token`. Cache the token and refresh it before it expires.
 - **Making queries:** send `POST https://api.igdb.com/v4/<endpoint>` with headers `Client-ID` and `Authorization: Bearer <token>`. The request body is an Apicalypse query, for example `search "zelda"; fields name,cover.image_id,first_release_date; limit 10;`.
+- **Search results** leave out special editions, mods and updates, which otherwise crowd out (and can outrank) the game itself. DLC and expansions stay, since they can be tracked as playthroughs of their own.
 - **Time to beat** comes from the `game_time_to_beats` endpoint. Its values are in seconds, so convert them to minutes. Use the "normally" value, and return `null` when it's missing; the user can then enter the value by hand.
 - **Cover image URLs** follow the pattern `https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg`.
 - **Rate limit:** 4 requests per second. Enforce it with a token bucket using `golang.org/x/time/rate`.
