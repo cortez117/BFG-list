@@ -93,6 +93,9 @@ services:
     command: go test -count=1 ./...
     environment:
       CGO_ENABLED: "0"
+      # Only used by the opt-in check of the real credentials (TWITCH_LIVE=1).
+      TWITCH_CLIENT_ID: ${TWITCH_CLIENT_ID:-}
+      TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
     volumes:
       - ./services/igdb:/src
       - gomodcache:/go/pkg/mod

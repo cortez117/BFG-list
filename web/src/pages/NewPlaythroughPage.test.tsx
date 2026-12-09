@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { bareGame, detail, fullGame, platforms, summary } from '../test/data'
+import { bareGame, detail, fullGame, platforms, result, summary } from '../test/data'
 import { apiError, fakeApi, jsonResponse, renderApp } from '../test/utils'
 
 beforeEach(() => {
@@ -99,16 +99,48 @@ describe('NewPlaythroughPage', () => {
     expect(dropdown('Game')).toHaveValue('2')
   })
 
-  it('asks for a game first when there are none', async () => {
-    formRoutes({ 'GET /api/games': () => jsonResponse([]) })
+  it('finds a game on IGDB without losing what was typed', async () => {
+    const imported = { ...bareGame, id: 5, igdb_id: 100, name: 'Imported' }
+    // Like the real server, the list includes the game once it has been added.
+    let games: (typeof imported)[] = []
+    const sent = formRoutes({
+      'GET /api/games': () => jsonResponse(games),
+      'GET /api/games/search?q=imp': () => jsonResponse([result({ name: 'Imported' })]),
+      'POST /api/games': () => {
+        games = [imported]
+        return jsonResponse(imported, 201)
+      },
+    })
+    const { user } = await openForm()
+    await user.type(screen.getByRole('textbox', { name: 'Final thoughts' }), 'Typed first.')
 
-    renderApp('/playthroughs/new')
+    await user.click(screen.getByRole('button', { name: 'Not listed? Search IGDB' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search IGDB' }), 'imp{Enter}')
+    // Enter searches; it must not submit the playthrough.
+    await user.click(await screen.findByRole('button', { name: 'Choose Imported' }))
 
-    expect(await screen.findByRole('link', { name: 'Add your first game' })).toHaveAttribute(
-      'href',
-      '/games/new',
-    )
-    expect(screen.queryByRole('button', { name: 'Add playthrough' })).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(dropdown('Game')).toHaveValue('5'))
+    expect(screen.getByRole('textbox', { name: 'Final thoughts' })).toHaveValue('Typed first.')
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.getByText(/no time to beat for Imported/)).toBeInTheDocument()
+    expect(sent.filter((request) => request.method === 'POST')).toEqual([
+      { method: 'POST', path: '/api/games', body: { igdb_id: 100 } },
+    ])
+  })
+
+  it('chooses a game we already have without adding it again', async () => {
+    const sent = formRoutes({
+      'GET /api/games/search?q=myst': () => jsonResponse([result({ name: 'Mystery', game_id: 2 })]),
+    })
+    const { user } = await openForm()
+
+    await user.click(screen.getByRole('button', { name: 'Not listed? Search IGDB' }))
+    await user.type(screen.getByRole('searchbox'), 'myst')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.click(await screen.findByRole('button', { name: 'Choose Mystery' }))
+
+    expect(dropdown('Game')).toHaveValue('2')
+    expect(sent.every((request) => request.method === 'GET')).toBe(true)
   })
 
   it('shows an error if the lists cannot be loaded', async () => {

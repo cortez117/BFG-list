@@ -1,5 +1,5 @@
 // Sample API data shared by the tests.
-import type { Game, Genre, Platform, PlaythroughDetail, PlaythroughSummary } from '../api/types'
+import type { Game, Genre, IgdbResult, Platform, PlaythroughDetail, PlaythroughSummary } from '../api/types'
 
 export const platforms: Platform[] = [
   { id: 2, name: 'Mac' },
@@ -56,4 +56,16 @@ export function summary(changes: Partial<PlaythroughSummary> = {}): PlaythroughS
 export function detail(changes: Partial<PlaythroughDetail> = {}): PlaythroughDetail {
   const { notes_count: _, ...playthrough } = summary()
   return { ...playthrough, notes: [], ...changes }
+}
+
+/** One search result from IGDB, for a game we do not have unless said otherwise. */
+export function result(changes: Partial<IgdbResult> = {}): IgdbResult {
+  return {
+    igdb_id: 100,
+    name: 'Found Game',
+    release_year: 2017,
+    cover_url: 'https://example.com/found.jpg',
+    game_id: null,
+    ...changes,
+  }
 }

@@ -81,3 +81,13 @@ export interface GameInput {
   time_to_beat_minutes: number | null
   genre_ids: number[]
 }
+
+/** One match from a search of IGDB. */
+export interface IgdbResult {
+  igdb_id: number
+  name: string
+  release_year: number | null
+  cover_url: string | null
+  /** The id in our catalog, or null if we do not have it yet. */
+  game_id: number | null
+}

@@ -24,6 +24,32 @@ func (q *Queries) AddGameGenres(ctx context.Context, arg AddGameGenresParams) er
 	return err
 }
 
+const addGameGenresByName = `-- name: AddGameGenresByName :exec
+INSERT INTO game_genres (game_id, genre_id)
+SELECT $1::bigint, id FROM genres WHERE name = ANY($2::text[])
+`
+
+type AddGameGenresByNameParams struct {
+	GameID int64
+	Names  []string
+}
+
+func (q *Queries) AddGameGenresByName(ctx context.Context, arg AddGameGenresByNameParams) error {
+	_, err := q.db.Exec(ctx, addGameGenresByName, arg.GameID, arg.Names)
+	return err
+}
+
+const addGenres = `-- name: AddGenres :exec
+INSERT INTO genres (name)
+SELECT unnest($1::text[])
+ON CONFLICT (name) DO NOTHING
+`
+
+func (q *Queries) AddGenres(ctx context.Context, names []string) error {
+	_, err := q.db.Exec(ctx, addGenres, names)
+	return err
+}
+
 const createGame = `-- name: CreateGame :one
 INSERT INTO games (name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
 VALUES ($1, $2, $3, $4, $5)
@@ -61,6 +87,37 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 	return i, err
 }
 
+const createImportedGame = `-- name: CreateImportedGame :one
+INSERT INTO games (igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (igdb_id) DO NOTHING
+RETURNING id
+`
+
+type CreateImportedGameParams struct {
+	IgdbID            *int64
+	Name              string
+	CoverUrl          *string
+	ReleaseYear       *int16
+	TimeToBeatMinutes *int32
+	TimeToBeatSource  *string
+}
+
+// Returns no row when the game was imported before.
+func (q *Queries) CreateImportedGame(ctx context.Context, arg CreateImportedGameParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createImportedGame,
+		arg.IgdbID,
+		arg.Name,
+		arg.CoverUrl,
+		arg.ReleaseYear,
+		arg.TimeToBeatMinutes,
+		arg.TimeToBeatSource,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const deleteGame = `-- name: DeleteGame :execrows
 DELETE FROM games WHERE id = $1
 `
@@ -90,6 +147,27 @@ SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to
 
 func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 	row := q.db.QueryRow(ctx, getGame, id)
+	var i Game
+	err := row.Scan(
+		&i.ID,
+		&i.IgdbID,
+		&i.Name,
+		&i.CoverUrl,
+		&i.ReleaseYear,
+		&i.TimeToBeatMinutes,
+		&i.TimeToBeatSource,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getGameByIGDBID = `-- name: GetGameByIGDBID :one
+SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at FROM games WHERE igdb_id = $1
+`
+
+func (q *Queries) GetGameByIGDBID(ctx context.Context, igdbID *int64) (Game, error) {
+	row := q.db.QueryRow(ctx, getGameByIGDBID, igdbID)
 	var i Game
 	err := row.Scan(
 		&i.ID,
@@ -155,6 +233,35 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGamesByIGDBIDs = `-- name: ListGamesByIGDBIDs :many
+SELECT id, igdb_id FROM games WHERE igdb_id = ANY($1::bigint[])
+`
+
+type ListGamesByIGDBIDsRow struct {
+	ID     int64
+	IgdbID *int64
+}
+
+func (q *Queries) ListGamesByIGDBIDs(ctx context.Context, igdbIds []int64) ([]ListGamesByIGDBIDsRow, error) {
+	rows, err := q.db.Query(ctx, listGamesByIGDBIDs, igdbIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGamesByIGDBIDsRow
+	for rows.Next() {
+		var i ListGamesByIGDBIDsRow
+		if err := rows.Scan(&i.ID, &i.IgdbID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

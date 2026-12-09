@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/cortez117/BFG-list/services/tracker/internal/api"
+	"github.com/cortez117/BFG-list/services/tracker/internal/igdbservice"
 	"github.com/cortez117/BFG-list/services/tracker/internal/store"
 )
 
@@ -37,6 +38,13 @@ func run(logger *slog.Logger) error {
 		return errors.New("DATABASE_URL is not set")
 	}
 
+	// IGDB lookups go through igdb-service. The tracker starts and works without
+	// it; only searching and importing fail.
+	igdbURL := os.Getenv("IGDB_SERVICE_URL")
+	if igdbURL == "" {
+		igdbURL = "http://localhost:8081"
+	}
+
 	// Stop cleanly on Ctrl+C or when Docker sends SIGTERM.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -54,7 +62,7 @@ func run(logger *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           api.NewRouter(store.New(pool), logger),
+		Handler:           api.NewRouter(store.New(pool), igdbservice.New(igdbURL), logger),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

@@ -154,9 +154,8 @@ func TestPlaythroughRequestErrors(t *testing.T) {
 		wantStatus  int
 		wantMessage string // part of the error message
 	}{
-		{"missing game_id", "POST", list, `{}`, 400, "game_id is required"},
+		{"missing game_id", "POST", list, `{}`, 400, "game_id or igdb_id is required"},
 		{"unknown game", "POST", list, `{"game_id": 999}`, 400, "not a game"},
-		{"igdb import is not built yet", "POST", list, `{"igdb_id": 5}`, 400, "unknown field"},
 		{"unknown platform", "POST", list, `{"game_id": 1, "platform_id": 999}`, 400, "not a platform"},
 		{"unknown status", "POST", list, `{"game_id": 1, "status": "paused"}`, 400, "status must be one of"},
 		{"null status", "POST", list, `{"game_id": 1, "status": null}`, 400, "status cannot be null"},
