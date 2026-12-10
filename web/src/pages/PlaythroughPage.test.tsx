@@ -123,7 +123,7 @@ describe('notes log', () => {
 
     await openPage()
 
-    expect(screen.getByText('No notes yet.')).toBeInTheDocument()
+    expect(screen.getByText('No notes yet. Write the first one below.')).toBeInTheDocument()
   })
 
   it('adds a note, and empties the form', async () => {

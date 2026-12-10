@@ -21,7 +21,7 @@ export function NotesLog({ playthroughId, notes }: NotesLogProps) {
         Notes
       </h2>
       {notes.length === 0 ? (
-        <Empty>No notes yet.</Empty>
+        <Empty>No notes yet. Write the first one below.</Empty>
       ) : (
         <ol className="divide-y divide-zinc-200 dark:divide-zinc-800">
           {notes.map((note) => (
