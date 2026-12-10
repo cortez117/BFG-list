@@ -1,6 +1,7 @@
-// Converting between a game as the API has it and as a form holds it. These are
-// plain functions, with no React, so they are easy to test.
+// Converting between a game as the API has it and as a form holds it, and
+// checking what was typed. These are plain functions, with no React, so they are easy to test.
 import type { Game, GameInput } from '../api/types'
+import type { FieldErrors } from '../components/useFieldErrors'
 
 /** What the game form holds. Inputs work with text, even for numbers. */
 export interface GameFormValues {
@@ -37,4 +38,42 @@ export function toGameInput(values: GameFormValues): GameInput {
     time_to_beat_minutes: hasTimeToBeat ? Number(values.hours) * 60 + Number(values.minutes) : null,
     genre_ids: [...values.genreIds].sort((a, b) => a - b),
   }
+}
+
+const isWholeNumber = (text: string) => Number.isInteger(Number(text)) && Number(text) >= 0
+
+function isWebAddress(text: string): boolean {
+  try {
+    return ['http:', 'https:'].includes(new URL(text).protocol)
+  } catch {
+    return false // new URL throws for text that is not an address at all
+  }
+}
+
+/** What is wrong with the form, using the same limits as the API. */
+export function checkGame(values: GameFormValues): FieldErrors {
+  const errors: FieldErrors = {}
+  if (values.name.trim() === '') errors.name = 'Enter a name.'
+
+  const { releaseYear, hours, minutes } = values
+  if (releaseYear !== '') {
+    const year = Number(releaseYear)
+    if (!Number.isInteger(year) || year < 1950 || year > 2100) {
+      errors.releaseYear = 'Enter a year from 1950 to 2100.'
+    }
+  }
+
+  const coverUrl = values.coverUrl.trim()
+  if (coverUrl !== '' && !isWebAddress(coverUrl)) {
+    errors.coverUrl = 'Enter a web address starting with http:// or https://.'
+  }
+
+  if (!isWholeNumber(hours)) errors.hours = 'Enter a whole number of hours.'
+  if (!isWholeNumber(minutes) || Number(minutes) > 59) errors.minutes = 'Enter minutes from 0 to 59.'
+  if (!errors.hours && !errors.minutes && (hours !== '' || minutes !== '')) {
+    const total = Number(hours) * 60 + Number(minutes)
+    if (total === 0) errors.hours = 'Enter more than zero, or leave both empty.'
+    else if (total > 1_000_000) errors.hours = 'The most is 16,666 hours.'
+  }
+  return errors
 }

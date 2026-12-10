@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Field } from '../components/Field'
 import { SaveError } from '../components/StatusMessages'
 import { buttonStyles, inputStyle } from '../components/styles'
-import type { NoteFormValues } from './noteValues'
+import { useFieldErrors } from '../components/useFieldErrors'
+import { checkNote, type NoteFormValues } from './noteValues'
 
 interface NoteFormProps {
   initialValues: NoteFormValues
@@ -20,32 +21,43 @@ interface NoteFormProps {
 export function NoteForm(props: NoteFormProps) {
   const { initialValues, requireDate, submitLabel, isSaving, saveError, onSubmit, onCancel } = props
   const [values, setValues] = useState(initialValues)
+  const { errors, check, clear } = useFieldErrors()
 
-  function handleSubmit(event: FormEvent) {
+  function set(field: keyof NoteFormValues, value: string) {
+    setValues((current) => ({ ...current, [field]: value }))
+    clear(field)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSubmit(values)
+    if (check(event.currentTarget, checkNote(values, requireDate))) onSubmit(values)
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <Field label="Note">
+    <form onSubmit={handleSubmit} noValidate className="space-y-3">
+      <Field label="Note" error={errors.body}>
         <textarea
+          name="body"
           required
           rows={3}
           maxLength={10_000}
           value={values.body}
-          onChange={(event) => setValues({ ...values, body: event.target.value })}
+          onChange={(event) => set('body', event.target.value)}
           className={inputStyle}
         />
       </Field>
-      <Field label={requireDate ? 'Date and time' : 'Date and time (blank for now)'}>
+      <Field
+        label={requireDate ? 'Date and time' : 'Date and time (blank for now)'}
+        error={errors.notedAt}
+      >
         <input
+          name="notedAt"
           type="datetime-local"
           required={requireDate}
           min="1950-01-01T00:00"
           max="2100-12-31T23:59"
           value={values.notedAt}
-          onChange={(event) => setValues({ ...values, notedAt: event.target.value })}
+          onChange={(event) => set('notedAt', event.target.value)}
           className={`${inputStyle} sm:max-w-xs`}
         />
       </Field>

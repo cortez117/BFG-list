@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   changedNoteFields,
+  checkNote,
   fromLocalInputValue,
   toFormValues,
   toLocalInputValue,
@@ -58,5 +59,16 @@ describe('changedNoteFields', () => {
     expect(changedNoteFields(initial, { ...initial, notedAt: '2026-09-04T10:00' })).toEqual({
       noted_at: '2026-09-04T08:00:00.000Z',
     })
+  })
+})
+
+describe('checkNote', () => {
+  it('needs text, and a date only for an existing note', () => {
+    expect(checkNote({ body: 'Hello', notedAt: '' }, false)).toEqual({})
+    expect(Object.keys(checkNote({ body: '  ', notedAt: '' }, false))).toEqual(['body'])
+    expect(Object.keys(checkNote({ body: 'Hello', notedAt: '' }, true))).toEqual(['notedAt'])
+    expect(Object.keys(checkNote({ body: 'Hello', notedAt: '1900-01-01T10:00' }, true))).toEqual([
+      'notedAt',
+    ])
   })
 })
