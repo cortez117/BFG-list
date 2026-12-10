@@ -43,7 +43,9 @@ func NewRouter(st *store.Store, igdb IGDB, logger *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /api/genres", h.listGenres)
 	mux.HandleFunc("GET /api/platforms", h.listPlatforms)
 
-	return jsonRoutingErrors(mux)
+	// A request passes through these from the outside in: logged first, so that
+	// the line also shows the 500 that recoverPanics sends.
+	return logRequests(logger, recoverPanics(logger, jsonRoutingErrors(mux)))
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {
