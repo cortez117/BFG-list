@@ -36,6 +36,10 @@ export interface Playthrough {
   completed_on: string | null
   rating: number | null
   final_thoughts: string | null
+  /** The time played, as the player wrote it down. */
+  minutes_played: number | null
+  /** The API's guess, filled in only when minutes_played is null. */
+  estimated_minutes_played: number | null
   game: Game
 }
 
@@ -71,6 +75,7 @@ export interface PlaythroughInput {
   completed_on: string | null
   rating: number | null
   final_thoughts: string | null
+  minutes_played: number | null
 }
 
 /** The parts of a game that can be sent to the API. */

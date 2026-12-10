@@ -47,6 +47,7 @@ type Playthrough struct {
 	FinalThoughts *string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	MinutesPlayed *int32
 }
 
 type PlaythroughNote struct {

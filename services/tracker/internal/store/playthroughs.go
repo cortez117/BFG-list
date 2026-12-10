@@ -28,7 +28,21 @@ type Playthrough struct {
 	CompletedOn   *Date     `json:"completed_on"`
 	Rating        *float64  `json:"rating"`
 	FinalThoughts *string   `json:"final_thoughts"`
-	Game          Game      `json:"game"`
+	// MinutesPlayed is what the player wrote down. EstimatedMinutesPlayed is
+	// filled in only when they did not; see estimateMinutes.
+	MinutesPlayed          *int `json:"minutes_played"`
+	EstimatedMinutesPlayed *int `json:"estimated_minutes_played"`
+	Game                   Game `json:"game"`
+}
+
+// estimateMinutes guesses the time played when none was recorded: a completed
+// playthrough is taken to have lasted the game's time to beat. For any other
+// status the full time would overstate it, so there is no guess.
+func estimateMinutes(status string, recorded, timeToBeat *int) *int {
+	if recorded != nil || status != StatusCompleted {
+		return nil
+	}
+	return timeToBeat
 }
 
 // PlaythroughSummary is a playthrough as it appears in a list. Embedding
@@ -54,6 +68,7 @@ type PlaythroughFields struct {
 	CompletedOn   *Date
 	Rating        *float64
 	FinalThoughts *string
+	MinutesPlayed *int
 }
 
 // Values of PlaythroughQuery.SortBy. The list query knows these names.
@@ -144,6 +159,7 @@ func (s *Store) CreatePlaythrough(ctx context.Context, userID int64, fields Play
 			CompletedOn:   fromDate(fields.CompletedOn),
 			Rating:        fields.Rating,
 			FinalThoughts: fields.FinalThoughts,
+			MinutesPlayed: convert[int32](fields.MinutesPlayed),
 		})
 		if err != nil {
 			return playthroughWriteError("insert playthrough", err)
@@ -175,6 +191,7 @@ func (s *Store) UpdatePlaythrough(ctx context.Context, userID, id int64, change 
 			CompletedOn:   toDate(row.CompletedOn),
 			Rating:        row.Rating,
 			FinalThoughts: row.FinalThoughts,
+			MinutesPlayed: convert[int](row.MinutesPlayed),
 		}
 		if err := change(&fields); err != nil {
 			return err
@@ -189,6 +206,7 @@ func (s *Store) UpdatePlaythrough(ctx context.Context, userID, id int64, change 
 			CompletedOn:   fromDate(fields.CompletedOn),
 			Rating:        fields.Rating,
 			FinalThoughts: fields.FinalThoughts,
+			MinutesPlayed: convert[int32](fields.MinutesPlayed),
 		}); err != nil {
 			return playthroughWriteError("update playthrough", err)
 		}
@@ -239,7 +257,11 @@ func toPlaythrough(row sqlc.Playthrough, platformName *string, game Game) Playth
 	if row.PlatformID != nil && platformName != nil {
 		platform = &Platform{ID: *row.PlatformID, Name: *platformName}
 	}
+	minutes := convert[int](row.MinutesPlayed)
 	return Playthrough{
+		MinutesPlayed:          minutes,
+		EstimatedMinutesPlayed: estimateMinutes(row.Status, minutes, game.TimeToBeatMinutes),
+
 		ID:            row.ID,
 		Status:        row.Status,
 		Platform:      platform,

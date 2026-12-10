@@ -16,6 +16,7 @@ describe('playthrough form values', () => {
       completed_on: '2026-10-15',
       rating: 9,
       final_thoughts: 'Great.',
+      minutes_played: null,
     })
   })
 
@@ -30,7 +31,15 @@ describe('playthrough form values', () => {
       completed_on: null,
       rating: null,
       final_thoughts: null,
+      minutes_played: null,
     })
+  })
+
+  it('turns the time played into hours and minutes, and back', () => {
+    const values = toFormValues(detail({ minutes_played: 754 }))
+
+    expect(values).toMatchObject({ playedHours: '12', playedMinutes: '34' })
+    expect(toPlaythroughInput(values).minutes_played).toBe(754)
   })
 
   it('treats a rating of 0 as a rating', () => {
@@ -57,6 +66,8 @@ describe('checkPlaythrough', () => {
     ['rating', { rating: '10.5' }],
     ['rating', { rating: '-1' }],
     ['rating', { rating: '8.55' }],
+    ['playedHours', { playedHours: '0' }],
+    ['playedMinutes', { playedMinutes: '75' }],
   ])('rejects a bad %s: %o', (field, change) => {
     expect(Object.keys(checkPlaythrough({ ...good, ...change }))).toEqual([field])
   })

@@ -65,6 +65,7 @@ function Playthrough({ playthrough }: { playthrough: PlaythroughDetail }) {
         <Detail label="Rating">{formatRating(playthrough.rating)}</Detail>
         <Detail label="Started">{formatDate(playthrough.started_on)}</Detail>
         <Detail label="Completed">{formatDate(playthrough.completed_on)}</Detail>
+        <Detail label="Time played">{timePlayed(playthrough)}</Detail>
         <Detail label="Time to beat">{formatDuration(game.time_to_beat_minutes)}</Detail>
         <Detail label="Released">{game.release_year ?? unknownValue}</Detail>
         <Detail label="Genres">
@@ -84,6 +85,14 @@ function Playthrough({ playthrough }: { playthrough: PlaythroughDetail }) {
       </div>
     </>
   )
+}
+
+// An estimate is labelled, so it is not mistaken for what was recorded.
+function timePlayed({ minutes_played, estimated_minutes_played }: PlaythroughDetail): string {
+  if (estimated_minutes_played !== null) {
+    return `${formatDuration(estimated_minutes_played)} (estimate)`
+  }
+  return formatDuration(minutes_played)
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {

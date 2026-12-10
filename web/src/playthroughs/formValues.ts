@@ -2,6 +2,7 @@
 // checking what was typed.
 import type { Playthrough, PlaythroughInput, Status } from '../api/types'
 import type { FieldErrors } from '../components/useFieldErrors'
+import { checkDuration, joinMinutes, splitMinutes } from '../duration'
 
 /** What the playthrough form holds. Dropdowns and inputs work with text. */
 export interface PlaythroughFormValues {
@@ -12,10 +13,13 @@ export interface PlaythroughFormValues {
   completedOn: string
   rating: string
   finalThoughts: string
+  playedHours: string
+  playedMinutes: string
 }
 
 /** The values a form starts with: a playthrough's, or blanks for a new one. */
 export function toFormValues(playthrough?: Playthrough): PlaythroughFormValues {
+  const played = splitMinutes(playthrough?.minutes_played ?? null)
   return {
     gameId: playthrough?.game.id.toString() ?? '',
     platformId: playthrough?.platform?.id.toString() ?? '',
@@ -24,6 +28,8 @@ export function toFormValues(playthrough?: Playthrough): PlaythroughFormValues {
     completedOn: playthrough?.completed_on ?? '',
     rating: playthrough?.rating?.toString() ?? '',
     finalThoughts: playthrough?.final_thoughts ?? '',
+    playedHours: played.hours,
+    playedMinutes: played.minutes,
   }
 }
 
@@ -39,6 +45,7 @@ export function toPlaythroughInput(values: PlaythroughFormValues): PlaythroughIn
     // Compare with '' because a rating of 0 is a real rating.
     rating: values.rating === '' ? null : Number(values.rating),
     final_thoughts: values.finalThoughts.trim() || null,
+    minutes_played: joinMinutes(values.playedHours, values.playedMinutes),
   }
 }
 
@@ -72,5 +79,9 @@ export function checkPlaythrough(values: PlaythroughFormValues): FieldErrors {
       errors.rating = 'Use at most one decimal place.'
     }
   }
+
+  const played = checkDuration(values.playedHours, values.playedMinutes)
+  if (played.hours) errors.playedHours = played.hours
+  if (played.minutes) errors.playedMinutes = played.minutes
   return errors
 }

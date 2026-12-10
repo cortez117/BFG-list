@@ -63,6 +63,8 @@ function Fields(props: FieldsProps) {
     clear(field)
     // The completion date is checked against the start date.
     if (field === 'startedOn') clear('completedOn')
+    // Hours and minutes make one value.
+    if (field === 'playedHours' || field === 'playedMinutes') clear('playedHours', 'playedMinutes')
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -161,6 +163,36 @@ function Fields(props: FieldsProps) {
           />
         </Field>
       </div>
+
+      <fieldset>
+        <legend className="text-sm font-semibold">Time played</legend>
+        <div className="grid max-w-xs grid-cols-2 gap-4">
+          <Field label="Hours" error={errors.playedHours}>
+            <input
+              name="playedHours"
+              type="number"
+              min={0}
+              value={values.playedHours}
+              onChange={(event) => set('playedHours', event.target.value)}
+              className={inputStyle}
+            />
+          </Field>
+          <Field label="Minutes" error={errors.playedMinutes}>
+            <input
+              name="playedMinutes"
+              type="number"
+              min={0}
+              max={59}
+              value={values.playedMinutes}
+              onChange={(event) => set('playedMinutes', event.target.value)}
+              className={inputStyle}
+            />
+          </Field>
+        </div>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          Optional. If a completed playthrough has none, the game's time to beat is used.
+        </p>
+      </fieldset>
 
       <Field label="Final thoughts">
         <textarea

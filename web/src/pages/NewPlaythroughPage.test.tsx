@@ -59,6 +59,7 @@ describe('NewPlaythroughPage', () => {
         completed_on: '2024-04-02',
         rating: 8.7,
         final_thoughts: 'Loved it.',
+        minutes_played: null,
       },
     })
   })

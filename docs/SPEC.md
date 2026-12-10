@@ -23,6 +23,7 @@ Because of goal 2, some choices here (microservices from day one, the standard l
   - its status: `backlog` · `playing` · `completed` · `dropped`
   - the date started and the date completed
   - a rating from 0 to 10 with one decimal place
+  - the time played, which is optional. When it is left empty, a **completed** playthrough is estimated at the game's time to beat; others are not estimated
   - a **notes log**: dated entries added while playing, which can be edited or deleted
   - final thoughts
 - **Replays are allowed.** A game can have several playthroughs, for example on a second platform or years later.
@@ -150,6 +151,7 @@ CREATE TABLE playthroughs (
     completed_on    DATE CHECK (completed_on IS NULL OR started_on IS NULL OR completed_on >= started_on),
     rating          NUMERIC(3,1) CHECK (rating >= 0 AND rating <= 10),
     final_thoughts  TEXT,
+    minutes_played  INTEGER CHECK (minutes_played > 0),  -- NULL means not recorded
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -196,8 +198,10 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 The body for `POST /api/playthroughs` is shown below. One of `game_id` or `igdb_id` is required, and `status` defaults to `backlog`. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, and `null` clears an optional one. Changing `game_id` moves the playthrough, with its notes, to another game.
 
 ```json
-{ "game_id": 7, "platform_id": 3, "status": "completed", "started_on": "2026-09-01", "completed_on": "2026-10-15", "rating": 9.0, "final_thoughts": "Best of the year." }
+{ "game_id": 7, "platform_id": 3, "status": "completed", "started_on": "2026-09-01", "completed_on": "2026-10-15", "rating": 9.0, "final_thoughts": "Best of the year.", "minutes_played": 2700 }
 ```
+
+A response has both `minutes_played`, which is what was recorded, and `estimated_minutes_played`, which the API fills in only when nothing was recorded and an estimate applies.
 
 **Playthrough notes**
 
@@ -262,6 +266,8 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
   "started_on": "2026-09-01",
   "completed_on": "2026-10-15",
   "rating": 9.0,
+  "minutes_played": null,
+  "estimated_minutes_played": 2400,
   "notes": [
     { "id": 101, "noted_at": "2026-09-03T21:10:00Z", "body": "Combat clicked after the second boss." },
     { "id": 102, "noted_at": "2026-09-20T22:45:00Z", "body": "Act 2 drags a little." }

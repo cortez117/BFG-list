@@ -18,6 +18,7 @@ const currentUserID int64 = 1
 const (
 	maxRating              = 10
 	maxFinalThoughtsLength = 10_000
+	maxMinutesPlayed       = 1_000_000
 )
 
 var statuses = []string{
@@ -38,6 +39,7 @@ type playthroughRequest struct {
 	CompletedOn   optional[string]  `json:"completed_on"`
 	Rating        optional[float64] `json:"rating"`
 	FinalThoughts optional[string]  `json:"final_thoughts"`
+	MinutesPlayed optional[int]     `json:"minutes_played"`
 }
 
 // createPlaythroughRequest also allows an igdb_id in place of game_id, to import
@@ -200,6 +202,9 @@ func (req playthroughRequest) apply(fields *store.PlaythroughFields) error {
 	if req.FinalThoughts.Set {
 		fields.FinalThoughts = req.FinalThoughts.Value
 	}
+	if req.MinutesPlayed.Set {
+		fields.MinutesPlayed = req.MinutesPlayed.Value
+	}
 	return validatePlaythrough(fields)
 }
 
@@ -242,6 +247,10 @@ func validatePlaythrough(fields *store.PlaythroughFields) error {
 		if tenths := *r * 10; math.Abs(tenths-math.Round(tenths)) > 1e-9 {
 			return inputError("rating can have at most one decimal place")
 		}
+	}
+
+	if m := fields.MinutesPlayed; m != nil && (*m < 1 || *m > maxMinutesPlayed) {
+		return inputError(fmt.Sprintf("minutes_played must be between 1 and %d", maxMinutesPlayed))
 	}
 
 	if fields.FinalThoughts != nil {
