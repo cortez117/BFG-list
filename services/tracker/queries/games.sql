@@ -2,19 +2,19 @@
 -- :one returns a single row, :many a slice, :exec nothing but an error.
 
 -- name: ListGames :many
-SELECT * FROM games ORDER BY lower(name), id;
+SELECT * FROM games WHERE user_id = $1 ORDER BY lower(name), id;
 
 -- name: GetGame :one
-SELECT * FROM games WHERE id = $1;
+SELECT * FROM games WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 
 -- FOR UPDATE locks the row until the transaction ends, so two edits to the same
 -- game cannot overwrite each other.
 -- name: GetGameForUpdate :one
-SELECT * FROM games WHERE id = $1 FOR UPDATE;
+SELECT * FROM games WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) FOR UPDATE;
 
 -- name: CreateGame :one
-INSERT INTO games (name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO games (user_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: UpdateGame :one
@@ -25,13 +25,13 @@ SET name = $2,
     time_to_beat_minutes = $5,
     time_to_beat_source = $6,
     updated_at = now()
-WHERE id = $1
+WHERE id = $1 AND user_id = $7
 RETURNING *;
 
 -- The database also removes the game's genre links, playthroughs and notes
 -- (ON DELETE CASCADE). :execrows returns how many games were deleted.
 -- name: DeleteGame :execrows
-DELETE FROM games WHERE id = $1;
+DELETE FROM games WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 
 -- Fetches the genres of many games in one query, instead of one query per game.
 -- name: ListGenresForGames :many
@@ -49,16 +49,17 @@ SELECT sqlc.arg(game_id)::bigint, unnest(sqlc.arg(genre_ids)::bigint[]);
 DELETE FROM game_genres WHERE game_id = $1;
 
 -- name: GetGameByIGDBID :one
-SELECT * FROM games WHERE igdb_id = $1;
+SELECT * FROM games WHERE user_id = $1 AND igdb_id = $2;
 
 -- name: ListGamesByIGDBIDs :many
-SELECT id, igdb_id FROM games WHERE igdb_id = ANY(sqlc.arg(igdb_ids)::bigint[]);
+SELECT id, igdb_id FROM games
+WHERE user_id = sqlc.arg(user_id) AND igdb_id = ANY(sqlc.arg(igdb_ids)::bigint[]);
 
--- Returns no row when the game was imported before.
+-- Returns no row when this user imported the game before.
 -- name: CreateImportedGame :one
-INSERT INTO games (igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
-VALUES ($1, $2, $3, $4, $5, $6)
-ON CONFLICT (igdb_id) DO NOTHING
+INSERT INTO games (user_id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (user_id, igdb_id) DO NOTHING
 RETURNING id;
 
 -- name: AddGenres :exec

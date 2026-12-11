@@ -33,6 +33,7 @@ Because of goal 2, some choices here (microservices from day one, the standard l
   - with only one date, that date's year
   - with no dates, as most `backlog` entries are, under a **No date** tab
 - **Game details** are shared by every playthrough of that game: name, cover art, release year, genres, and time to beat.
+- **Each user has their own games.** A user sees only the games they added. Two users can each have their own copy of the same IGDB game, and editing or deleting one affects only that copy.
 - **Add games by searching IGDB.** Type a name, choose a result, and the name, cover, genres, release year and time to beat are filled in.
 - **Manual entry and override.** A game can be added by hand without IGDB. Time to beat can always be entered or overridden by hand, for example when IGDB has no data.
 - **Stats.** A page with games completed, average rating and time played, a chart of completions per year, and a chart of time per genre that shows recorded and estimated time apart.
@@ -115,14 +116,17 @@ CREATE TABLE users (
 
 CREATE TABLE games (
     id                    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    igdb_id               BIGINT UNIQUE,          -- NULL for manually entered games
+    user_id               BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    igdb_id               BIGINT,                 -- NULL for manually entered games; unique per user
     name                  TEXT NOT NULL,
     cover_url             TEXT,
     release_year          SMALLINT,
     time_to_beat_minutes  INTEGER CHECK (time_to_beat_minutes > 0),
     time_to_beat_source   TEXT CHECK (time_to_beat_source IN ('igdb', 'manual')),
     created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, igdb_id),
+    UNIQUE (id, user_id)    -- lets playthroughs point at a game and its owner together
 );
 
 CREATE TABLE genres (
@@ -144,7 +148,7 @@ CREATE TABLE platforms (
 CREATE TABLE playthroughs (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    game_id         BIGINT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    game_id         BIGINT NOT NULL,
     platform_id     BIGINT REFERENCES platforms(id),
     status          TEXT NOT NULL DEFAULT 'backlog'
                     CHECK (status IN ('backlog', 'playing', 'completed', 'dropped')),
@@ -154,7 +158,8 @@ CREATE TABLE playthroughs (
     final_thoughts  TEXT,
     minutes_played  INTEGER CHECK (minutes_played > 0),  -- NULL means not recorded
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    FOREIGN KEY (game_id, user_id) REFERENCES games(id, user_id) ON DELETE CASCADE
 );
 
 CREATE INDEX ON playthroughs (user_id);
@@ -177,7 +182,8 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 - **Platform belongs to the playthrough, not the game.** A game comes out on many platforms, but each run is played on one.
 - **Time to beat is stored as whole minutes**, which makes it easy to sort and compare. The `time_to_beat_source` column records whether the value came from IGDB or was entered by hand, so a refresh from IGDB never overwrites a manual value.
 - **Notes are a separate table** so each entry has its own date and can be edited or deleted on its own. `noted_at` is set by default but can be changed, so notes from a past session can be backdated. Deleting a playthrough deletes its notes.
-- **Deleting a game deletes its playthroughs** and their notes, so a game can always be removed. Games are shared by all users, so M5 has to decide who may delete one.
+- **Deleting a game deletes its playthroughs** and their notes, so a game can always be removed.
+- **Games belong to one user.** `UNIQUE (user_id, igdb_id)` lets each user add a given IGDB game once, and `UNIQUE (id, user_id)` lets `playthroughs` use a foreign key on `(game_id, user_id)`, so the database itself refuses a playthrough of another user's game. Genres and platforms stay shared lists.
 - **Ratings use `NUMERIC(3,1)`**, so values like 8.5 are stored exactly, with no floating-point rounding.
 - **"Year started" and "year completed" are worked out from the dates** with `EXTRACT(YEAR FROM ...)` rather than stored separately.
 - **The two "relations" in the original notes are both answered by `playthroughs`.** "Which users played a game?" and "which games has a user played?" are both simple joins through it.
@@ -228,12 +234,12 @@ Query parameters for `GET /api/playthroughs`, for example `?status=completed&sor
 
 | Method & path | Purpose |
 |---|---|
-| `GET /api/games` | List the games in the catalog |
+| `GET /api/games` | List the current user's games |
 | `POST /api/games` | Add a game by hand, or import one by sending only `{ "igdb_id": 119133 }` (201, or 200 with the existing game if it was imported before) |
 | `GET /api/games/{id}` | Get one game |
 | `PATCH /api/games/{id}` | Edit a game, such as a manual time-to-beat value (this sets the source to `manual`) |
 | `DELETE /api/games/{id}` | Delete a game, along with its playthroughs and their notes |
-| `GET /api/games/search?q=` | Search IGDB through igdb-service. Each result has a `game_id` if it's already in the catalog, and `null` otherwise |
+| `GET /api/games/search?q=` | Search IGDB through igdb-service. Each result has a `game_id` if the current user already has it, and `null` otherwise |
 
 An import takes the name, cover, release year, genres and time to beat from IGDB. If IGDB can't be reached, searching and importing answer 502 and everything else keeps working.
 

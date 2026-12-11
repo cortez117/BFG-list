@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -228,4 +229,34 @@ func TestUpdateGame(t *testing.T) {
 			t.Errorf("want 600 minutes from a manual source, got %+v", game)
 		}
 	})
+}
+
+func TestOtherUsersGamesAreHidden(t *testing.T) {
+	router, pool := newTestRouterAndDB(t)
+	mine := createTestGame(t, router, `{"name": "Mine"}`)
+	execSQL(t, pool, `INSERT INTO users (username) VALUES ('second');
+		INSERT INTO games (user_id, name) VALUES (2, 'Theirs')`)
+
+	list := decode[[]store.Game](t, send(t, router, http.MethodGet, "/api/games", ""), http.StatusOK)
+	if len(list) != 1 || list[0].ID != mine.ID {
+		t.Errorf("list = %+v, want only my game", list)
+	}
+	// To this user the other game does not exist.
+	for _, request := range []struct{ method, body string }{
+		{http.MethodGet, ""},
+		{http.MethodPatch, `{"name": "Taken"}`},
+		{http.MethodDelete, ""},
+	} {
+		decode[errorBody](t, send(t, router, request.method, "/api/games/2", request.body), http.StatusNotFound)
+	}
+	// Nor can a playthrough be recorded against it.
+	rec := send(t, router, http.MethodPost, "/api/playthroughs", `{"game_id": 2}`)
+	if body := decode[errorBody](t, rec, http.StatusBadRequest); !strings.Contains(body.Error.Message, "not one of your games") {
+		t.Errorf("message = %q", body.Error.Message)
+	}
+
+	var name string
+	if err := pool.QueryRow(context.Background(), "SELECT name FROM games WHERE id = 2").Scan(&name); err != nil || name != "Theirs" {
+		t.Errorf("their game is now %q, %v", name, err)
+	}
 }

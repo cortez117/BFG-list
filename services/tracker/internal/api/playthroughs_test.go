@@ -155,7 +155,7 @@ func TestPlaythroughRequestErrors(t *testing.T) {
 		wantMessage string // part of the error message
 	}{
 		{"missing game_id", "POST", list, `{}`, 400, "game_id or igdb_id is required"},
-		{"unknown game", "POST", list, `{"game_id": 999}`, 400, "not a game"},
+		{"unknown game", "POST", list, `{"game_id": 999}`, 400, "not one of your games"},
 		{"unknown platform", "POST", list, `{"game_id": 1, "platform_id": 999}`, 400, "not a platform"},
 		{"unknown status", "POST", list, `{"game_id": 1, "status": "paused"}`, 400, "status must be one of"},
 		{"null status", "POST", list, `{"game_id": 1, "status": null}`, 400, "status cannot be null"},
@@ -172,7 +172,7 @@ func TestPlaythroughRequestErrors(t *testing.T) {
 		{"non-numeric id", "GET", "/api/playthroughs/abc", "", 400, "id must be"},
 		{"missing playthrough", "GET", "/api/playthroughs/999", "", 404, "playthrough 999 not found"},
 		{"patch missing playthrough", "PATCH", "/api/playthroughs/999", `{"rating": 5}`, 404, "not found"},
-		{"patch unknown game", "PATCH", one, `{"game_id": 999}`, 400, "not a game"},
+		{"patch unknown game", "PATCH", one, `{"game_id": 999}`, 400, "not one of your games"},
 		{"patch null game", "PATCH", one, `{"game_id": null}`, 400, "game_id cannot be null"},
 		{"patch zero game", "PATCH", one, `{"game_id": 0}`, 400, "positive whole number"},
 		{"patch unknown platform", "PATCH", one, `{"platform_id": 999}`, 400, "not a platform"},
@@ -294,7 +294,8 @@ func TestOtherUsersPlaythroughsAreHidden(t *testing.T) {
 	router, pool := newTestRouterAndDB(t)
 	createTestGame(t, router, `{"name": "Game"}`)
 	execSQL(t, pool, `INSERT INTO users (username) VALUES ('second');
-		INSERT INTO playthroughs (user_id, game_id) VALUES (2, 1)`)
+		INSERT INTO games (user_id, name) VALUES (2, 'Theirs');
+		INSERT INTO playthroughs (user_id, game_id) VALUES (2, 2)`)
 
 	list := decode[[]store.PlaythroughSummary](t, send(t, router, http.MethodGet, "/api/playthroughs", ""), http.StatusOK)
 	if len(list) != 0 {

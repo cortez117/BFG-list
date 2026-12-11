@@ -20,7 +20,7 @@ type IGDB interface {
 	Game(ctx context.Context, igdbID int64) (igdbservice.Game, error)
 }
 
-// searchResult is an IGDB match, marked with our id if it is in the catalog.
+// searchResult is an IGDB match, marked with our id if the user already has it.
 type searchResult struct {
 	igdbservice.SearchResult
 	GameID *int64 `json:"game_id"`
@@ -52,7 +52,7 @@ func (h *handler) searchGames(w http.ResponseWriter, r *http.Request) {
 	for _, f := range found {
 		igdbIDs = append(igdbIDs, f.IGDBID)
 	}
-	ours, err := h.store.GameIDsByIGDBID(r.Context(), igdbIDs)
+	ours, err := h.store.GameIDsByIGDBID(r.Context(), currentUserID, igdbIDs)
 	if err != nil {
 		h.serverError(w, r, err)
 		return
@@ -69,7 +69,7 @@ func (h *handler) searchGames(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, results)
 }
 
-// fetchImport asks IGDB for a game and prepares it for the catalog.
+// fetchImport asks IGDB for a game and prepares it to be added.
 func (h *handler) fetchImport(ctx context.Context, igdbID int64) (store.Import, error) {
 	game, err := h.igdb.Game(ctx, igdbID)
 	if err != nil {

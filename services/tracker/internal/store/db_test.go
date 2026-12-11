@@ -54,8 +54,10 @@ func TestSchemaConstraints(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
 
-	if _, err := pool.Exec(ctx, "INSERT INTO games (name) VALUES ('Test Game')"); err != nil {
-		t.Fatalf("insert game: %v", err)
+	// Game 1 is user 1's. Game 2 belongs to a second user.
+	if _, err := pool.Exec(ctx, `INSERT INTO users (username) VALUES ('second');
+		INSERT INTO games (user_id, name) VALUES (1, 'Test Game'), (2, 'Their Game')`); err != nil {
+		t.Fatalf("insert games: %v", err)
 	}
 
 	// A table-driven test: one slice of cases, one loop. Common in Go.
@@ -69,7 +71,10 @@ func TestSchemaConstraints(t *testing.T) {
 		{"unknown status", "INSERT INTO playthroughs (user_id, game_id, status) VALUES (1, 1, 'paused')"},
 		{"completed before started", "INSERT INTO playthroughs (user_id, game_id, started_on, completed_on) VALUES (1, 1, '2026-02-01', '2026-01-01')"},
 		{"unknown game", "INSERT INTO playthroughs (user_id, game_id) VALUES (1, 999)"},
-		{"zero time to beat", "INSERT INTO games (name, time_to_beat_minutes) VALUES ('Bad', 0)"},
+		{"another user's game", "INSERT INTO playthroughs (user_id, game_id) VALUES (1, 2)"},
+		{"zero time to beat", "INSERT INTO games (user_id, name, time_to_beat_minutes) VALUES (1, 'Bad', 0)"},
+		{"game with no owner", "INSERT INTO games (name) VALUES ('Orphan')"},
+		{"the same IGDB game twice for one user", "INSERT INTO games (user_id, igdb_id, name) VALUES (1, 7, 'A'), (1, 7, 'B')"},
 	}
 
 	for _, tt := range tests {
@@ -95,5 +100,31 @@ func TestMigrateDownAndUp(t *testing.T) {
 	}
 	if err := store.Migrate(ctx, pool); err != nil {
 		t.Fatalf("migrate again: %v", err)
+	}
+}
+
+// A game that exists before the migration belongs to user 1 afterwards, and the
+// IGDB id then only has to be unique per user.
+func TestMigrationGivesExistingGamesToUserOne(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+
+	if err := store.RollbackTo(ctx, pool, 4); err != nil {
+		t.Fatalf("roll back: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO games (igdb_id, name) VALUES (7, 'Old Game')"); err != nil {
+		t.Fatalf("insert game: %v", err)
+	}
+	if err := store.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	var owner int64
+	if err := pool.QueryRow(ctx, "SELECT user_id FROM games WHERE name = 'Old Game'").Scan(&owner); err != nil || owner != 1 {
+		t.Errorf("owner = %d, %v, want 1", owner, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO users (username) VALUES ('second');
+		INSERT INTO games (user_id, igdb_id, name) VALUES (2, 7, 'Same Game, Other User')`); err != nil {
+		t.Errorf("a second user could not add the same IGDB game: %v", err)
 	}
 }

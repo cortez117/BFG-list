@@ -18,6 +18,7 @@ type Game struct {
 	TimeToBeatSource  *string
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	UserID            int64
 }
 
 type GameGenre struct {

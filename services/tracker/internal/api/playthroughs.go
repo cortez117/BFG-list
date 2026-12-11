@@ -103,7 +103,7 @@ func (h *handler) createPlaythrough(w http.ResponseWriter, r *http.Request) {
 	// The request is known to be good before IGDB is asked for anything.
 	var imp *store.Import
 	if req.IGDBID != nil {
-		game, err := h.store.GameByIGDBID(r.Context(), *req.IGDBID)
+		game, err := h.store.GameByIGDBID(r.Context(), currentUserID, *req.IGDBID)
 		switch {
 		case err == nil:
 			fields.GameID = game.ID
@@ -275,7 +275,7 @@ func (h *handler) playthroughError(w http.ResponseWriter, r *http.Request, id in
 	case errors.Is(err, store.ErrNotFound):
 		notFound(w, fmt.Sprintf("playthrough %d not found", id))
 	case errors.Is(err, store.ErrUnknownGame):
-		badRequest(w, "game_id is not a game in the catalog")
+		badRequest(w, "game_id is not one of your games")
 	case errors.Is(err, store.ErrUnknownPlatform):
 		badRequest(w, "platform_id is not a platform that exists")
 	default:

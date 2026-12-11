@@ -22,3 +22,15 @@ func RollbackAll(ctx context.Context, pool *pgxpool.Pool) error {
 	_, err = provider.DownTo(ctx, 0)
 	return err
 }
+
+// RollbackTo undoes the migrations after the given version.
+func RollbackTo(ctx context.Context, pool *pgxpool.Pool, version int64) error {
+	provider, closeDB, err := newProvider(pool, migrations.FS)
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+
+	_, err = provider.DownTo(ctx, version)
+	return err
+}

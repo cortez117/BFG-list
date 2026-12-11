@@ -175,3 +175,25 @@ func TestEverythingElseWorksWhenIGDBIsDown(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Another user having a game from IGDB does not make it mine: I get my own copy,
+// and search shows only what I have.
+func TestIGDBGamesAreKeptPerUser(t *testing.T) {
+	router, _, pool := newIGDBRouter(t)
+	execSQL(t, pool, `INSERT INTO users (username) VALUES ('second');
+		INSERT INTO games (user_id, igdb_id, name) VALUES (2, 100, 'Their copy')`)
+
+	before := decode[[]searchResult](t, send(t, router, http.MethodGet, "/api/games/search?q=imp", ""), http.StatusOK)
+	if before[0].GameID != nil {
+		t.Errorf("search shows their game as mine: %+v", before[0])
+	}
+
+	game := decode[store.Game](t, send(t, router, http.MethodPost, "/api/games", `{"igdb_id":100}`), http.StatusCreated)
+
+	if game.ID == 1 || game.Name != "Imported" {
+		t.Errorf("got %+v, want my own new copy", game)
+	}
+	if got := countRows(t, pool, "games"); got != 2 {
+		t.Errorf("games has %d rows, want 2", got)
+	}
+}

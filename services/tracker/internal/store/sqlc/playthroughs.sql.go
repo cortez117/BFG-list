@@ -64,7 +64,7 @@ func (q *Queries) DeletePlaythrough(ctx context.Context, arg DeletePlaythroughPa
 
 const getPlaythrough = `-- name: GetPlaythrough :one
 SELECT p.id, p.user_id, p.game_id, p.platform_id, p.status, p.started_on, p.completed_on, p.rating, p.final_thoughts, p.created_at, p.updated_at, p.minutes_played,
-       g.id, g.igdb_id, g.name, g.cover_url, g.release_year, g.time_to_beat_minutes, g.time_to_beat_source, g.created_at, g.updated_at,
+       g.id, g.igdb_id, g.name, g.cover_url, g.release_year, g.time_to_beat_minutes, g.time_to_beat_source, g.created_at, g.updated_at, g.user_id,
        pl.name AS platform_name
 FROM playthroughs p
 JOIN games g ON g.id = p.game_id
@@ -108,6 +108,7 @@ func (q *Queries) GetPlaythrough(ctx context.Context, arg GetPlaythroughParams) 
 		&i.Game.TimeToBeatSource,
 		&i.Game.CreatedAt,
 		&i.Game.UpdatedAt,
+		&i.Game.UserID,
 		&i.PlatformName,
 	)
 	return i, err
@@ -145,7 +146,7 @@ func (q *Queries) GetPlaythroughForUpdate(ctx context.Context, arg GetPlaythroug
 const listPlaythroughs = `-- name: ListPlaythroughs :many
 
 SELECT p.id, p.user_id, p.game_id, p.platform_id, p.status, p.started_on, p.completed_on, p.rating, p.final_thoughts, p.created_at, p.updated_at, p.minutes_played,
-       g.id, g.igdb_id, g.name, g.cover_url, g.release_year, g.time_to_beat_minutes, g.time_to_beat_source, g.created_at, g.updated_at,
+       g.id, g.igdb_id, g.name, g.cover_url, g.release_year, g.time_to_beat_minutes, g.time_to_beat_source, g.created_at, g.updated_at, g.user_id,
        pl.name AS platform_name,
        (SELECT count(*) FROM playthrough_notes n WHERE n.playthrough_id = p.id) AS notes_count
 FROM playthroughs p
@@ -267,6 +268,7 @@ func (q *Queries) ListPlaythroughs(ctx context.Context, arg ListPlaythroughsPara
 			&i.Game.TimeToBeatSource,
 			&i.Game.CreatedAt,
 			&i.Game.UpdatedAt,
+			&i.Game.UserID,
 			&i.PlatformName,
 			&i.NotesCount,
 		); err != nil {
