@@ -109,10 +109,21 @@ users 1───* playthroughs *───1 games *───* genres
 ```sql
 CREATE TABLE users (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    username    TEXT NOT NULL UNIQUE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    username       TEXT NOT NULL UNIQUE,
+    password_hash  TEXT,                      -- bcrypt; NULL until the account has a password
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
--- Single-user mode: a seed migration inserts user id 1. All requests act as that user until M5.
+-- Also UNIQUE (lower(username)), so "Ada" and "ada" cannot both exist.
+-- A seed migration inserts user id 1 with no password. The first person to sign up
+-- takes that account over (the username and password are written onto it), so the
+-- games and playthroughs entered before accounts existed are theirs.
+
+CREATE TABLE sessions (
+    token_hash  BYTEA PRIMARY KEY,            -- SHA-256 of the token in the browser's cookie
+    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at  TIMESTAMPTZ NOT NULL          -- 30 days after login
+);
 
 CREATE TABLE games (
     id                    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -285,7 +296,18 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
 |---|---|
 | `GET /health` | Health check |
 
-**Users** (deferred to M5): `GET/POST /api/users`, `GET/PATCH/DELETE /api/users/{id}`, plus authentication endpoints. This fixes two problems in the original notes: the mixed `/api/user` and `/api/users` paths, and the user DELETE that pointed at `/api/games/{id}`.
+**Accounts and login.** Logging in uses sessions: the server makes a random token, stores only its hash, and sends the token in an `HttpOnly`, `SameSite=Lax` cookie named `bfg_session` (also `Secure` behind HTTPS). A session lasts 30 days.
+
+| Method & path | Purpose |
+|---|---|
+| `POST /api/users` | Sign up with `{ "username", "password" }`. Answers 201 with the user and logs in. The first sign-up takes over the seeded account |
+| `GET /api/users/me` | Who is logged in: `{ "id", "username" }`. 401 if nobody is |
+| `POST /api/session` | Log in with `{ "username", "password" }`. Answers 201 with the user and sets the cookie |
+| `DELETE /api/session` | Log out. Always 204 |
+
+A username is 3 to 30 letters, digits, dots, dashes or underscores, and is unique ignoring capitals (409 if taken). A password is 8 to 72 bytes, the most bcrypt reads. A failed login is always 401 "wrong username or password", whether or not the username exists. Changing a password and deleting an account are not built yet.
+
+This replaces the original notes' `/api/user` and `/api/users` paths, and the user DELETE that pointed at `/api/games/{id}`.
 
 **Example: a playthrough response** (`GET /api/playthroughs/{id}`; the list endpoint returns `notes_count` instead of `notes`)
 ```json
@@ -316,7 +338,7 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
 }
 ```
 
-**Errors.** Every error uses the same format and a matching HTTP status: 400 for bad input, 404 when something isn't found, 409 for a conflict, and 502 when IGDB fails upstream.
+**Errors.** Every error uses the same format and a matching HTTP status: 400 for bad input, 401 when not logged in, 404 when something isn't found, 409 for a conflict, and 502 when IGDB fails upstream.
 ```json
 { "error": { "code": "not_found", "message": "playthrough 42 not found" } }
 ```
