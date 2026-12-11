@@ -33,6 +33,9 @@ export function Layout() {
           <NavLink to="/games" className={({ isActive }) => navLinkClass(isActive)}>
             Games
           </NavLink>
+          <NavLink to="/stats" className={({ isActive }) => navLinkClass(isActive)}>
+            Stats
+          </NavLink>
         </nav>
       </header>
       <main className="py-6">

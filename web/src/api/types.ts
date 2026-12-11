@@ -87,6 +87,24 @@ export interface GameInput {
   genre_ids: number[]
 }
 
+/** A length of time, and how much of it is estimated rather than recorded. */
+export interface PlayTime {
+  minutes: number
+  estimated_minutes: number
+}
+
+/** The figures over all playthroughs. */
+export interface Stats {
+  completed: { total: number; by_year: { year: number; count: number }[]; undated: number }
+  ratings: { average: number | null; count: number }
+  time_played: {
+    total: PlayTime
+    uncounted_completed: number
+    /** Most time first. A null genre stands for games that have none. */
+    by_genre: (PlayTime & { genre: Genre | null })[]
+  }
+}
+
 /** One match from a search of IGDB. */
 export interface IgdbResult {
   igdb_id: number
