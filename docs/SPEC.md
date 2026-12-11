@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: M3 complete
+> Status: M4 complete
 
 ## 1. Overview & goals
 
@@ -35,6 +35,8 @@ Because of goal 2, some choices here (microservices from day one, the standard l
 - **Game details** are shared by every playthrough of that game: name, cover art, release year, genres, and time to beat.
 - **Add games by searching IGDB.** Type a name, choose a result, and the name, cover, genres, release year and time to beat are filled in.
 - **Manual entry and override.** A game can be added by hand without IGDB. Time to beat can always be entered or overridden by hand, for example when IGDB has no data.
+- **Stats.** A page with games completed, average rating and time played, a chart of completions per year, and a chart of time per genre that shows recorded and estimated time apart.
+- **Clear problems.** Forms show a message beside each bad field, empty pages say what to do next, and a crash on one page leaves the rest of the app usable.
 
 ### Sort & filter
 The playthrough list can be sorted by:
@@ -49,7 +51,6 @@ It can be filtered by genre, platform, status, year started and year completed.
 
 ### Later
 - Multiple users with login (M5)
-- Stats: games completed per year, average rating, hours played per genre (M4)
 
 ## 3. Architecture
 
