@@ -249,6 +249,29 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
 | `GET /api/genres` | List genres |
 | `GET /api/platforms` | List platforms |
 
+**Stats**
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/stats` | Figures over all of the current user's playthroughs |
+
+```json
+{
+  "completed": { "total": 12, "by_year": [{ "year": 2025, "count": 7 }, { "year": 2026, "count": 4 }], "undated": 1 },
+  "ratings": { "average": 7.85, "count": 10 },
+  "time_played": {
+    "total": { "minutes": 24000, "estimated_minutes": 9000 },
+    "uncounted_completed": 2,
+    "by_genre": [{ "genre": { "id": 16, "name": "Role-playing (RPG)" }, "minutes": 15000, "estimated_minutes": 6000 }]
+  }
+}
+```
+
+- `completed` counts completed playthroughs, so a replay counts again. `undated` ones have no completion date.
+- `ratings` covers every rated playthrough, whatever its status. `average` is `null` when there are none.
+- `time_played` adds up recorded times and, for completed playthroughs without one, the estimate. `estimated_minutes` is the part that is estimated. `uncounted_completed` had neither.
+- `by_genre` is ordered by most time. A game with several genres counts in each, so the genres can add up to more than the total. A `null` genre, last, stands for games with none.
+
 **Health**
 
 | Method & path | Purpose |
