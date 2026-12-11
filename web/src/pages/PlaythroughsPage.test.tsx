@@ -120,7 +120,7 @@ describe('PlaythroughsPage', () => {
   it('says when a year has nothing, and still offers the others', async () => {
     showLibrary('/', [summary({ started_on: '2020-01-01', completed_on: '2020-02-01' })])
 
-    expect(await screen.findByText('No playthroughs in 2026.')).toBeInTheDocument()
+    expect(await screen.findByText('No playthroughs in 2026. Choose another year above.')).toBeInTheDocument()
     expect(tabs()).toEqual(['2026', '2020'])
   })
 
@@ -254,6 +254,17 @@ describe('sorting and filtering', () => {
       'href',
       '/?sort=rating&status=completed&year=2025',
     )
+  })
+
+  it('says when only other years match the filters', async () => {
+    serve({
+      '?status=completed': [summary({ started_on: '2020-01-01', completed_on: '2020-02-01' })],
+    })
+    renderApp('/?status=completed')
+
+    expect(
+      await screen.findByText('No playthroughs in 2026 match these filters. Choose another year above.'),
+    ).toBeInTheDocument()
   })
 
   it('can clear the filters, even when they match nothing', async () => {

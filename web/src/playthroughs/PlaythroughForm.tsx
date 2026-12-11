@@ -15,8 +15,9 @@ import {
 import { Field } from '../components/Field'
 import { LoadError, Loading, SaveError } from '../components/StatusMessages'
 import { buttonStyles, inputStyle, linkStyle } from '../components/styles'
+import { useFieldErrors } from '../components/useFieldErrors'
 import { IgdbSearch } from '../games/IgdbSearch'
-import { toPlaythroughInput, type PlaythroughFormValues } from './formValues'
+import { checkPlaythrough, toPlaythroughInput, type PlaythroughFormValues } from './formValues'
 import { statusLabels } from './statusLabels'
 
 interface PlaythroughFormProps {
@@ -55,21 +56,30 @@ type FieldsProps = PlaythroughFormProps & { games: Game[]; platforms: Platform[]
 function Fields(props: FieldsProps) {
   const { games, platforms, initialValues, submitLabel, isSaving, saveError, onSubmit } = props
   const [values, setValues] = useState(initialValues)
+  const { errors, check, clear } = useFieldErrors()
 
   function set<K extends keyof PlaythroughFormValues>(field: K, value: PlaythroughFormValues[K]) {
     setValues((current) => ({ ...current, [field]: value }))
+    clear(field)
+    // The completion date is checked against the start date.
+    if (field === 'startedOn') clear('completedOn')
+    // Hours and minutes make one value.
+    if (field === 'playedHours' || field === 'playedMinutes') clear('playedHours', 'playedMinutes')
   }
 
-  function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSubmit(toPlaythroughInput(values))
+    if (check(event.currentTarget, checkPlaythrough(values))) {
+      onSubmit(toPlaythroughInput(values))
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="max-w-xl space-y-4">
       <div>
-        <Field label="Game">
+        <Field label="Game" error={errors.gameId}>
           <select
+            name="gameId"
             required
             value={values.gameId}
             onChange={(event) => set('gameId', event.target.value)}
@@ -88,8 +98,9 @@ function Fields(props: FieldsProps) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Platform">
+        <Field label="Platform" error={errors.platformId}>
           <select
+            name="platformId"
             value={values.platformId}
             onChange={(event) => set('platformId', event.target.value)}
             className={inputStyle}
@@ -102,8 +113,9 @@ function Fields(props: FieldsProps) {
             ))}
           </select>
         </Field>
-        <Field label="Status">
+        <Field label="Status" error={errors.status}>
           <select
+            name="status"
             value={values.status}
             onChange={(event) => set('status', event.target.value as Status)}
             className={inputStyle}
@@ -116,8 +128,9 @@ function Fields(props: FieldsProps) {
           </select>
         </Field>
         {/* A date input's value is always "2026-09-01" or empty. */}
-        <Field label="Started on">
+        <Field label="Started on" error={errors.startedOn}>
           <input
+            name="startedOn"
             type="date"
             min="1950-01-01"
             max="2100-12-31"
@@ -126,8 +139,9 @@ function Fields(props: FieldsProps) {
             className={inputStyle}
           />
         </Field>
-        <Field label="Completed on">
+        <Field label="Completed on" error={errors.completedOn}>
           <input
+            name="completedOn"
             type="date"
             min={values.startedOn || '1950-01-01'}
             max="2100-12-31"
@@ -136,8 +150,9 @@ function Fields(props: FieldsProps) {
             className={inputStyle}
           />
         </Field>
-        <Field label="Rating (0 to 10)">
+        <Field label="Rating (0 to 10)" error={errors.rating}>
           <input
+            name="rating"
             type="number"
             min={0}
             max={10}
@@ -148,6 +163,36 @@ function Fields(props: FieldsProps) {
           />
         </Field>
       </div>
+
+      <fieldset>
+        <legend className="text-sm font-semibold">Time played</legend>
+        <div className="grid max-w-xs grid-cols-2 gap-4">
+          <Field label="Hours" error={errors.playedHours}>
+            <input
+              name="playedHours"
+              type="number"
+              min={0}
+              value={values.playedHours}
+              onChange={(event) => set('playedHours', event.target.value)}
+              className={inputStyle}
+            />
+          </Field>
+          <Field label="Minutes" error={errors.playedMinutes}>
+            <input
+              name="playedMinutes"
+              type="number"
+              min={0}
+              max={59}
+              value={values.playedMinutes}
+              onChange={(event) => set('playedMinutes', event.target.value)}
+              className={inputStyle}
+            />
+          </Field>
+        </div>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          Optional. If a completed playthrough has none, the game's time to beat is used.
+        </p>
+      </fieldset>
 
       <Field label="Final thoughts">
         <textarea

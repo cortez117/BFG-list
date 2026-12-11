@@ -33,7 +33,16 @@ function GameList() {
       <LoadError title="Could not load your games" error={games.error} onRetry={() => games.refetch()} />
     )
   }
-  if (games.data.length === 0) return <Empty>No games yet.</Empty>
+  if (games.data.length === 0) {
+    return (
+      <Empty>
+        No games yet.{' '}
+        <Link to="/games/new" className={linkStyle}>
+          Add your first game
+        </Link>
+      </Empty>
+    )
+  }
   return <GameTable games={games.data} />
 }
 

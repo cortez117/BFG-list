@@ -46,6 +46,8 @@ export function summary(changes: Partial<PlaythroughSummary> = {}): PlaythroughS
     completed_on: '2026-10-15',
     rating: 9,
     final_thoughts: 'Great.',
+    minutes_played: null,
+    estimated_minutes_played: 2430,
     game: fullGame,
     notes_count: 0,
     ...changes,

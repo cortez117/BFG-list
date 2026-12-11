@@ -6,7 +6,8 @@ import type { GameInput } from '../api/types'
 import { Field } from '../components/Field'
 import { LoadError, Loading, SaveError } from '../components/StatusMessages'
 import { buttonStyles, inputStyle } from '../components/styles'
-import { toGameInput, type GameFormValues } from './formValues'
+import { useFieldErrors } from '../components/useFieldErrors'
+import { checkGame, toGameInput, type GameFormValues } from './formValues'
 
 interface GameFormProps {
   initialValues: GameFormValues
@@ -20,23 +21,28 @@ interface GameFormProps {
 export function GameForm({ initialValues, submitLabel, isSaving, saveError, onSubmit }: GameFormProps) {
   // "Controlled" inputs: React state holds what is typed, and the inputs show it.
   const [values, setValues] = useState(initialValues)
+  const { errors, check, clear } = useFieldErrors()
 
   function set<K extends keyof GameFormValues>(field: K, value: GameFormValues[K]) {
     // State is replaced, never edited, so React can tell that it changed.
     setValues((current) => ({ ...current, [field]: value }))
+    // Hours and minutes make one value, so a change to either clears both.
+    if (field === 'hours' || field === 'minutes') clear('hours', 'minutes')
+    else clear(field)
   }
 
-  function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault() // stop the browser reloading the page
-    onSubmit(toGameInput(values))
+    if (check(event.currentTarget, checkGame(values))) onSubmit(toGameInput(values))
   }
 
-  // The browser checks required, min, max and type="url" before submitting. The
+  // noValidate turns off the browser's own pop-up messages in favour of ours. The
   // API checks everything again and has the final say.
   return (
-    <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
-      <Field label="Name">
+    <form onSubmit={handleSubmit} noValidate className="max-w-xl space-y-4">
+      <Field label="Name" error={errors.name}>
         <input
+          name="name"
           type="text"
           required
           maxLength={200}
@@ -45,8 +51,9 @@ export function GameForm({ initialValues, submitLabel, isSaving, saveError, onSu
           className={inputStyle}
         />
       </Field>
-      <Field label="Release year">
+      <Field label="Release year" error={errors.releaseYear}>
         <input
+          name="releaseYear"
           type="number"
           min={1950}
           max={2100}
@@ -55,8 +62,9 @@ export function GameForm({ initialValues, submitLabel, isSaving, saveError, onSu
           className={inputStyle}
         />
       </Field>
-      <Field label="Cover image URL">
+      <Field label="Cover image URL" error={errors.coverUrl}>
         <input
+          name="coverUrl"
           type="url"
           value={values.coverUrl}
           onChange={(event) => set('coverUrl', event.target.value)}
@@ -68,8 +76,9 @@ export function GameForm({ initialValues, submitLabel, isSaving, saveError, onSu
       <fieldset>
         <legend className="text-sm font-semibold">Time to beat</legend>
         <div className="grid max-w-xs grid-cols-2 gap-4">
-          <Field label="Hours">
+          <Field label="Hours" error={errors.hours}>
             <input
+              name="hours"
               type="number"
               min={0}
               value={values.hours}
@@ -77,8 +86,9 @@ export function GameForm({ initialValues, submitLabel, isSaving, saveError, onSu
               className={inputStyle}
             />
           </Field>
-          <Field label="Minutes">
+          <Field label="Minutes" error={errors.minutes}>
             <input
+              name="minutes"
               type="number"
               min={0}
               max={59}

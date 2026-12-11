@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: M3 complete
+> Status: M4 complete
 
 ## 1. Overview & goals
 
@@ -23,6 +23,7 @@ Because of goal 2, some choices here (microservices from day one, the standard l
   - its status: `backlog` · `playing` · `completed` · `dropped`
   - the date started and the date completed
   - a rating from 0 to 10 with one decimal place
+  - the time played, which is optional. When it is left empty, a **completed** playthrough is estimated at the game's time to beat; others are not estimated
   - a **notes log**: dated entries added while playing, which can be edited or deleted
   - final thoughts
 - **Replays are allowed.** A game can have several playthroughs, for example on a second platform or years later.
@@ -34,6 +35,8 @@ Because of goal 2, some choices here (microservices from day one, the standard l
 - **Game details** are shared by every playthrough of that game: name, cover art, release year, genres, and time to beat.
 - **Add games by searching IGDB.** Type a name, choose a result, and the name, cover, genres, release year and time to beat are filled in.
 - **Manual entry and override.** A game can be added by hand without IGDB. Time to beat can always be entered or overridden by hand, for example when IGDB has no data.
+- **Stats.** A page with games completed, average rating and time played, a chart of completions per year, and a chart of time per genre that shows recorded and estimated time apart.
+- **Clear problems.** Forms show a message beside each bad field, empty pages say what to do next, and a crash on one page leaves the rest of the app usable.
 
 ### Sort & filter
 The playthrough list can be sorted by:
@@ -48,7 +51,6 @@ It can be filtered by genre, platform, status, year started and year completed.
 
 ### Later
 - Multiple users with login (M5)
-- Stats: games completed per year, average rating, hours played per genre (M4)
 
 ## 3. Architecture
 
@@ -150,6 +152,7 @@ CREATE TABLE playthroughs (
     completed_on    DATE CHECK (completed_on IS NULL OR started_on IS NULL OR completed_on >= started_on),
     rating          NUMERIC(3,1) CHECK (rating >= 0 AND rating <= 10),
     final_thoughts  TEXT,
+    minutes_played  INTEGER CHECK (minutes_played > 0),  -- NULL means not recorded
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -196,8 +199,10 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 The body for `POST /api/playthroughs` is shown below. One of `game_id` or `igdb_id` is required, and `status` defaults to `backlog`. `PATCH` takes any subset of the same fields: a field that is left out stays as it is, and `null` clears an optional one. Changing `game_id` moves the playthrough, with its notes, to another game.
 
 ```json
-{ "game_id": 7, "platform_id": 3, "status": "completed", "started_on": "2026-09-01", "completed_on": "2026-10-15", "rating": 9.0, "final_thoughts": "Best of the year." }
+{ "game_id": 7, "platform_id": 3, "status": "completed", "started_on": "2026-09-01", "completed_on": "2026-10-15", "rating": 9.0, "final_thoughts": "Best of the year.", "minutes_played": 2700 }
 ```
+
+A response has both `minutes_played`, which is what was recorded, and `estimated_minutes_played`, which the API fills in only when nothing was recorded and an estimate applies.
 
 **Playthrough notes**
 
@@ -245,6 +250,29 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
 | `GET /api/genres` | List genres |
 | `GET /api/platforms` | List platforms |
 
+**Stats**
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/stats` | Figures over all of the current user's playthroughs |
+
+```json
+{
+  "completed": { "total": 12, "by_year": [{ "year": 2025, "count": 7 }, { "year": 2026, "count": 4 }], "undated": 1 },
+  "ratings": { "average": 7.85, "count": 10 },
+  "time_played": {
+    "total": { "minutes": 24000, "estimated_minutes": 9000 },
+    "uncounted_completed": 2,
+    "by_genre": [{ "genre": { "id": 16, "name": "Role-playing (RPG)" }, "minutes": 15000, "estimated_minutes": 6000 }]
+  }
+}
+```
+
+- `completed` counts completed playthroughs, so a replay counts again. `undated` ones have no completion date.
+- `ratings` covers every rated playthrough, whatever its status. `average` is `null` when there are none.
+- `time_played` adds up recorded times and, for completed playthroughs without one, the estimate. `estimated_minutes` is the part that is estimated. `uncounted_completed` had neither.
+- `by_genre` is ordered by most time. A game with several genres counts in each, so the genres can add up to more than the total. A `null` genre, last, stands for games with none.
+
 **Health**
 
 | Method & path | Purpose |
@@ -262,6 +290,8 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
   "started_on": "2026-09-01",
   "completed_on": "2026-10-15",
   "rating": 9.0,
+  "minutes_played": null,
+  "estimated_minutes_played": 2400,
   "notes": [
     { "id": 101, "noted_at": "2026-09-03T21:10:00Z", "body": "Combat clicked after the second boss." },
     { "id": 102, "noted_at": "2026-09-20T22:45:00Z", "body": "Act 2 drags a little." }

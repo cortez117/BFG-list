@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet, useMatch } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router'
+import { ErrorBoundary } from './ErrorBoundary'
 
 function navLinkClass(isActive: boolean) {
   const base = 'rounded-md px-3 py-1.5 text-sm font-medium'
@@ -11,6 +12,7 @@ function navLinkClass(isActive: boolean) {
 export function Layout() {
   // Pages for one playthrough live under /playthroughs, not under "/".
   const onPlaythroughPage = useMatch('/playthroughs/*') !== null
+  const { pathname } = useLocation()
 
   return (
     <div className="mx-auto max-w-5xl px-4">
@@ -31,10 +33,17 @@ export function Layout() {
           <NavLink to="/games" className={({ isActive }) => navLinkClass(isActive)}>
             Games
           </NavLink>
+          <NavLink to="/stats" className={({ isActive }) => navLinkClass(isActive)}>
+            Stats
+          </NavLink>
         </nav>
       </header>
       <main className="py-6">
-        <Outlet />
+        {/* A new key makes React start a new boundary, so moving to another
+            page leaves a crash behind. */}
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   )

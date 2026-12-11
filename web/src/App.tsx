@@ -8,6 +8,7 @@ import { NewPlaythroughPage } from './pages/NewPlaythroughPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaythroughPage } from './pages/PlaythroughPage'
 import { PlaythroughsPage } from './pages/PlaythroughsPage'
+import { StatsPage } from './pages/StatsPage'
 
 /**
  * Which page each address shows. The router itself is set up by the caller: the
@@ -25,6 +26,7 @@ export function App() {
         <Route path="games/new" element={<NewGamePage />} />
         {/* ":gameId" matches any value, which the page reads with useParams. */}
         <Route path="games/:gameId/edit" element={<EditGamePage />} />
+        <Route path="stats" element={<StatsPage />} />
         {/* "*" matches any address the routes above did not. */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>

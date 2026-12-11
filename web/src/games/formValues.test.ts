@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { changedFields } from '../changedFields'
 import { bareGame, fullGame } from '../test/data'
-import { toFormValues, toGameInput } from './formValues'
+import { checkGame, toFormValues, toGameInput } from './formValues'
 
 const blank = toFormValues()
 
@@ -65,5 +65,30 @@ describe('changedFields', () => {
       release_year: null,
       genre_ids: [1],
     })
+  })
+})
+
+describe('checkGame', () => {
+  const good = { ...toFormValues(), name: 'Example' }
+
+  it('accepts a name alone, and a full set of values', () => {
+    expect(checkGame(good)).toEqual({})
+    expect(
+      checkGame({ ...good, releaseYear: '2025', coverUrl: 'https://example.com/a.jpg', minutes: '5' }),
+    ).toEqual({})
+  })
+
+  it.each([
+    ['name', { name: '  ' }],
+    ['releaseYear', { releaseYear: '1949' }],
+    ['releaseYear', { releaseYear: '2020.5' }],
+    ['coverUrl', { coverUrl: 'ftp://example.com/a.jpg' }],
+    ['coverUrl', { coverUrl: 'a picture' }],
+    ['hours', { hours: '1.5' }],
+    ['hours', { hours: '0', minutes: '0' }],
+    ['hours', { hours: '20000' }],
+    ['minutes', { minutes: '60' }],
+  ])('rejects a bad %s: %o', (field, change) => {
+    expect(Object.keys(checkGame({ ...good, ...change }))).toEqual([field])
   })
 })

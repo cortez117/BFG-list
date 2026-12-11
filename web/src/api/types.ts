@@ -36,6 +36,10 @@ export interface Playthrough {
   completed_on: string | null
   rating: number | null
   final_thoughts: string | null
+  /** The time played, as the player wrote it down. */
+  minutes_played: number | null
+  /** The API's guess, filled in only when minutes_played is null. */
+  estimated_minutes_played: number | null
   game: Game
 }
 
@@ -71,6 +75,7 @@ export interface PlaythroughInput {
   completed_on: string | null
   rating: number | null
   final_thoughts: string | null
+  minutes_played: number | null
 }
 
 /** The parts of a game that can be sent to the API. */
@@ -80,6 +85,24 @@ export interface GameInput {
   cover_url: string | null
   time_to_beat_minutes: number | null
   genre_ids: number[]
+}
+
+/** A length of time, and how much of it is estimated rather than recorded. */
+export interface PlayTime {
+  minutes: number
+  estimated_minutes: number
+}
+
+/** The figures over all playthroughs. */
+export interface Stats {
+  completed: { total: number; by_year: { year: number; count: number }[]; undated: number }
+  ratings: { average: number | null; count: number }
+  time_played: {
+    total: PlayTime
+    uncounted_completed: number
+    /** Most time first. A null genre stands for games that have none. */
+    by_genre: (PlayTime & { genre: Genre | null })[]
+  }
 }
 
 /** One match from a search of IGDB. */

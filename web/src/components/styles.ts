@@ -10,6 +10,9 @@ export const buttonStyles = {
 }
 
 export const inputStyle =
-  'mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900'
+  'mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900 aria-invalid:border-red-600 dark:aria-invalid:border-red-500'
+
+export const errorBox =
+  'rounded-lg border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200'
 
 export const linkStyle = 'text-violet-700 underline dark:text-violet-400'

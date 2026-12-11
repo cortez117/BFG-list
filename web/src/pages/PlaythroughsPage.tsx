@@ -58,7 +58,16 @@ function PlaythroughsByYear() {
     )
   }
   const filtered = hasFilters(options)
-  if (playthroughs.data.length === 0 && !filtered) return <Empty>No playthroughs yet.</Empty>
+  if (playthroughs.data.length === 0 && !filtered) {
+    return (
+      <Empty>
+        No playthroughs yet.{' '}
+        <Link to="/playthroughs/new" className={linkStyle}>
+          Record your first one
+        </Link>
+      </Empty>
+    )
+  }
 
   // These are worked out from the data on every render, so they cannot get out of
   // step with it. Nothing here needs to be state.
@@ -77,16 +86,24 @@ function PlaythroughsByYear() {
       {shown.length > 0 ? (
         <PlaythroughTable playthroughs={shown} options={options} searchParams={searchParams} />
       ) : (
-        <Empty>
-          {filtered
-            ? 'No playthroughs match these filters.'
-            : selected === 'none'
-              ? 'Every playthrough has a date.'
-              : `No playthroughs in ${selected}.`}
-        </Empty>
+        <Empty>{emptyTabMessage(selected, filtered, playthroughs.data.length)}</Empty>
       )}
     </>
   )
+}
+
+// Why the chosen tab is empty. "total" is how many playthroughs there are in all
+// the tabs together, after filtering.
+function emptyTabMessage(selected: YearTab, filtered: boolean, total: number): string {
+  if (filtered && total === 0) return 'No playthroughs match these filters.'
+  const matching = filtered ? ' match these filters' : ''
+  if (selected === 'none') {
+    return filtered
+      ? `No undated playthroughs${matching}. Other years have some.`
+      : 'Every playthrough has a date.'
+  }
+  const others = total > 0 ? ' Choose another year above.' : ''
+  return `No playthroughs in ${selected}${matching}.${others}`
 }
 
 interface FiltersProps {

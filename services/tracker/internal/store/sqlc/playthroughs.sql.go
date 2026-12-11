@@ -11,8 +11,8 @@ import (
 )
 
 const createPlaythrough = `-- name: CreatePlaythrough :one
-INSERT INTO playthroughs (user_id, game_id, platform_id, status, started_on, completed_on, rating, final_thoughts)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO playthroughs (user_id, game_id, platform_id, status, started_on, completed_on, rating, final_thoughts, minutes_played)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING id
 `
 
@@ -25,6 +25,7 @@ type CreatePlaythroughParams struct {
 	CompletedOn   *time.Time
 	Rating        *float64
 	FinalThoughts *string
+	MinutesPlayed *int32
 }
 
 func (q *Queries) CreatePlaythrough(ctx context.Context, arg CreatePlaythroughParams) (int64, error) {
@@ -37,6 +38,7 @@ func (q *Queries) CreatePlaythrough(ctx context.Context, arg CreatePlaythroughPa
 		arg.CompletedOn,
 		arg.Rating,
 		arg.FinalThoughts,
+		arg.MinutesPlayed,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -61,7 +63,7 @@ func (q *Queries) DeletePlaythrough(ctx context.Context, arg DeletePlaythroughPa
 }
 
 const getPlaythrough = `-- name: GetPlaythrough :one
-SELECT p.id, p.user_id, p.game_id, p.platform_id, p.status, p.started_on, p.completed_on, p.rating, p.final_thoughts, p.created_at, p.updated_at,
+SELECT p.id, p.user_id, p.game_id, p.platform_id, p.status, p.started_on, p.completed_on, p.rating, p.final_thoughts, p.created_at, p.updated_at, p.minutes_played,
        g.id, g.igdb_id, g.name, g.cover_url, g.release_year, g.time_to_beat_minutes, g.time_to_beat_source, g.created_at, g.updated_at,
        pl.name AS platform_name
 FROM playthroughs p
@@ -96,6 +98,7 @@ func (q *Queries) GetPlaythrough(ctx context.Context, arg GetPlaythroughParams) 
 		&i.Playthrough.FinalThoughts,
 		&i.Playthrough.CreatedAt,
 		&i.Playthrough.UpdatedAt,
+		&i.Playthrough.MinutesPlayed,
 		&i.Game.ID,
 		&i.Game.IgdbID,
 		&i.Game.Name,
@@ -111,7 +114,7 @@ func (q *Queries) GetPlaythrough(ctx context.Context, arg GetPlaythroughParams) 
 }
 
 const getPlaythroughForUpdate = `-- name: GetPlaythroughForUpdate :one
-SELECT id, user_id, game_id, platform_id, status, started_on, completed_on, rating, final_thoughts, created_at, updated_at FROM playthroughs WHERE id = $1 AND user_id = $2 FOR UPDATE
+SELECT id, user_id, game_id, platform_id, status, started_on, completed_on, rating, final_thoughts, created_at, updated_at, minutes_played FROM playthroughs WHERE id = $1 AND user_id = $2 FOR UPDATE
 `
 
 type GetPlaythroughForUpdateParams struct {
@@ -134,13 +137,14 @@ func (q *Queries) GetPlaythroughForUpdate(ctx context.Context, arg GetPlaythroug
 		&i.FinalThoughts,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MinutesPlayed,
 	)
 	return i, err
 }
 
 const listPlaythroughs = `-- name: ListPlaythroughs :many
 
-SELECT p.id, p.user_id, p.game_id, p.platform_id, p.status, p.started_on, p.completed_on, p.rating, p.final_thoughts, p.created_at, p.updated_at,
+SELECT p.id, p.user_id, p.game_id, p.platform_id, p.status, p.started_on, p.completed_on, p.rating, p.final_thoughts, p.created_at, p.updated_at, p.minutes_played,
        g.id, g.igdb_id, g.name, g.cover_url, g.release_year, g.time_to_beat_minutes, g.time_to_beat_source, g.created_at, g.updated_at,
        pl.name AS platform_name,
        (SELECT count(*) FROM playthrough_notes n WHERE n.playthrough_id = p.id) AS notes_count
@@ -253,6 +257,7 @@ func (q *Queries) ListPlaythroughs(ctx context.Context, arg ListPlaythroughsPara
 			&i.Playthrough.FinalThoughts,
 			&i.Playthrough.CreatedAt,
 			&i.Playthrough.UpdatedAt,
+			&i.Playthrough.MinutesPlayed,
 			&i.Game.ID,
 			&i.Game.IgdbID,
 			&i.Game.Name,
@@ -284,6 +289,7 @@ SET game_id = $2,
     completed_on = $6,
     rating = $7,
     final_thoughts = $8,
+    minutes_played = $9,
     updated_at = now()
 WHERE id = $1
 `
@@ -297,6 +303,7 @@ type UpdatePlaythroughParams struct {
 	CompletedOn   *time.Time
 	Rating        *float64
 	FinalThoughts *string
+	MinutesPlayed *int32
 }
 
 func (q *Queries) UpdatePlaythrough(ctx context.Context, arg UpdatePlaythroughParams) error {
@@ -309,6 +316,7 @@ func (q *Queries) UpdatePlaythrough(ctx context.Context, arg UpdatePlaythroughPa
 		arg.CompletedOn,
 		arg.Rating,
 		arg.FinalThoughts,
+		arg.MinutesPlayed,
 	)
 	return err
 }

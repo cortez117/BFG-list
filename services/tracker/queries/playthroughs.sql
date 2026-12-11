@@ -77,8 +77,8 @@ WHERE p.id = $1 AND p.user_id = $2;
 SELECT * FROM playthroughs WHERE id = $1 AND user_id = $2 FOR UPDATE;
 
 -- name: CreatePlaythrough :one
-INSERT INTO playthroughs (user_id, game_id, platform_id, status, started_on, completed_on, rating, final_thoughts)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO playthroughs (user_id, game_id, platform_id, status, started_on, completed_on, rating, final_thoughts, minutes_played)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING id;
 
 -- name: UpdatePlaythrough :exec
@@ -90,6 +90,7 @@ SET game_id = $2,
     completed_on = $6,
     rating = $7,
     final_thoughts = $8,
+    minutes_played = $9,
     updated_at = now()
 WHERE id = $1;
 
