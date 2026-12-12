@@ -38,7 +38,7 @@ type updateGameRequest struct {
 }
 
 func (h *handler) listGames(w http.ResponseWriter, r *http.Request) {
-	games, err := h.store.ListGames(r.Context(), currentUserID)
+	games, err := h.store.ListGames(r.Context(), userID(r))
 	if err != nil {
 		h.serverError(w, r, err)
 		return
@@ -51,7 +51,7 @@ func (h *handler) getGame(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	game, err := h.store.GetGame(r.Context(), currentUserID, id)
+	game, err := h.store.GetGame(r.Context(), userID(r), id)
 	if err != nil {
 		h.gameError(w, r, id, err)
 		return
@@ -83,7 +83,7 @@ func (h *handler) createGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	game, err := h.store.CreateGame(r.Context(), currentUserID, fields)
+	game, err := h.store.CreateGame(r.Context(), userID(r), fields)
 	if err != nil {
 		h.gameError(w, r, 0, err)
 		return
@@ -106,7 +106,7 @@ func (h *handler) createImportedGame(w http.ResponseWriter, r *http.Request, req
 	}
 
 	// Look in the user's own games first: that works even when IGDB does not.
-	game, err := h.store.GameByIGDBID(r.Context(), currentUserID, *req.IGDBID)
+	game, err := h.store.GameByIGDBID(r.Context(), userID(r), *req.IGDBID)
 	status := http.StatusOK
 	if errors.Is(err, store.ErrNotFound) {
 		imp, fetchErr := h.fetchImport(r.Context(), *req.IGDBID)
@@ -115,7 +115,7 @@ func (h *handler) createImportedGame(w http.ResponseWriter, r *http.Request, req
 			return
 		}
 		var created bool
-		game, created, err = h.store.ImportGame(r.Context(), currentUserID, imp)
+		game, created, err = h.store.ImportGame(r.Context(), userID(r), imp)
 		if created {
 			status = http.StatusCreated
 		}
@@ -138,7 +138,7 @@ func (h *handler) updateGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	game, err := h.store.UpdateGame(r.Context(), currentUserID, id, func(fields *store.GameFields) error {
+	game, err := h.store.UpdateGame(r.Context(), userID(r), id, func(fields *store.GameFields) error {
 		if err := req.apply(fields); err != nil {
 			return err
 		}
@@ -156,7 +156,7 @@ func (h *handler) deleteGame(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.store.DeleteGame(r.Context(), currentUserID, id); err != nil {
+	if err := h.store.DeleteGame(r.Context(), userID(r), id); err != nil {
 		h.gameError(w, r, id, err)
 		return
 	}

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,11 +13,14 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cortez117/BFG-list/services/tracker/internal/auth"
 	"github.com/cortez117/BFG-list/services/tracker/internal/store"
 	"github.com/cortez117/BFG-list/services/tracker/internal/testdb"
 )
 
-// newTestRouter returns the real router backed by its own empty database.
+// newTestRouter returns the real router backed by its own empty database. Its
+// requests are logged in as the seeded user 1 unless they bring a cookie of
+// their own, so tests can focus on what they check.
 func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
 	router, _ := newTestRouterAndDB(t)
@@ -28,7 +32,34 @@ func newTestRouter(t *testing.T) http.Handler {
 func newTestRouterAndDB(t *testing.T) (http.Handler, *pgxpool.Pool) {
 	t.Helper()
 	pool := testdb.New(t)
+	return loggedInAsSeededUser(t, pool, NewRouter(store.New(pool), nil, discardLogger())), pool
+}
+
+// newBareRouterAndDB is the real router with nobody logged in, for the tests of
+// logging in and of being refused.
+func newBareRouterAndDB(t *testing.T) (http.Handler, *pgxpool.Pool) {
+	t.Helper()
+	pool := testdb.New(t)
 	return NewRouter(store.New(pool), nil, discardLogger()), pool
+}
+
+// loggedInAsSeededUser gives user 1 a session straight in the database, and
+// returns a handler that adds that session's cookie to every request that has
+// none. The seeded user has no password until someone signs up, so the login
+// endpoint cannot be used for this.
+func loggedInAsSeededUser(t *testing.T, pool *pgxpool.Pool, next http.Handler) http.Handler {
+	t.Helper()
+	const token = "test-session-of-user-1"
+	execSQL(t, pool, fmt.Sprintf(
+		"INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ('\\x%x', 1, now() + interval '1 day')",
+		auth.HashToken(token)))
+	cookie := &http.Cookie{Name: sessionCookie, Value: token}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := r.Cookie(sessionCookie); err != nil {
+			r.AddCookie(cookie)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // discardLogger keeps test output free of log lines.

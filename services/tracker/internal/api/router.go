@@ -22,28 +22,32 @@ func NewRouter(st *store.Store, igdb IGDB, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
 
-	mux.HandleFunc("GET /api/playthroughs", h.listPlaythroughs)
-	mux.HandleFunc("POST /api/playthroughs", h.createPlaythrough)
-	mux.HandleFunc("GET /api/playthroughs/{id}", h.getPlaythrough)
-	mux.HandleFunc("PATCH /api/playthroughs/{id}", h.updatePlaythrough)
-	mux.HandleFunc("DELETE /api/playthroughs/{id}", h.deletePlaythrough)
+	// Everything that touches a user's data, or spends IGDB quota, needs a
+	// login. Only /health and the four account routes below are open to anyone.
+	login := h.requireLogin
 
-	mux.HandleFunc("GET /api/playthroughs/{id}/notes", h.listNotes)
-	mux.HandleFunc("POST /api/playthroughs/{id}/notes", h.createNote)
-	mux.HandleFunc("PATCH /api/playthroughs/{id}/notes/{noteId}", h.updateNote)
-	mux.HandleFunc("DELETE /api/playthroughs/{id}/notes/{noteId}", h.deleteNote)
+	mux.HandleFunc("GET /api/playthroughs", login(h.listPlaythroughs))
+	mux.HandleFunc("POST /api/playthroughs", login(h.createPlaythrough))
+	mux.HandleFunc("GET /api/playthroughs/{id}", login(h.getPlaythrough))
+	mux.HandleFunc("PATCH /api/playthroughs/{id}", login(h.updatePlaythrough))
+	mux.HandleFunc("DELETE /api/playthroughs/{id}", login(h.deletePlaythrough))
 
-	mux.HandleFunc("GET /api/games", h.listGames)
-	mux.HandleFunc("POST /api/games", h.createGame)
-	mux.HandleFunc("GET /api/games/search", h.searchGames)
-	mux.HandleFunc("GET /api/games/{id}", h.getGame)
-	mux.HandleFunc("PATCH /api/games/{id}", h.updateGame)
-	mux.HandleFunc("DELETE /api/games/{id}", h.deleteGame)
+	mux.HandleFunc("GET /api/playthroughs/{id}/notes", login(h.listNotes))
+	mux.HandleFunc("POST /api/playthroughs/{id}/notes", login(h.createNote))
+	mux.HandleFunc("PATCH /api/playthroughs/{id}/notes/{noteId}", login(h.updateNote))
+	mux.HandleFunc("DELETE /api/playthroughs/{id}/notes/{noteId}", login(h.deleteNote))
 
-	mux.HandleFunc("GET /api/genres", h.listGenres)
-	mux.HandleFunc("GET /api/platforms", h.listPlatforms)
+	mux.HandleFunc("GET /api/games", login(h.listGames))
+	mux.HandleFunc("POST /api/games", login(h.createGame))
+	mux.HandleFunc("GET /api/games/search", login(h.searchGames))
+	mux.HandleFunc("GET /api/games/{id}", login(h.getGame))
+	mux.HandleFunc("PATCH /api/games/{id}", login(h.updateGame))
+	mux.HandleFunc("DELETE /api/games/{id}", login(h.deleteGame))
 
-	mux.HandleFunc("GET /api/stats", h.getStats)
+	mux.HandleFunc("GET /api/genres", login(h.listGenres))
+	mux.HandleFunc("GET /api/platforms", login(h.listPlatforms))
+
+	mux.HandleFunc("GET /api/stats", login(h.getStats))
 
 	mux.HandleFunc("POST /api/users", h.signUp)
 	mux.HandleFunc("GET /api/users/me", h.me)

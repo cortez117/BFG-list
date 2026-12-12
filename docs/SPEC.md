@@ -307,6 +307,8 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
 
 A username is 3 to 30 letters, digits, dots, dashes or underscores, and is unique ignoring capitals (409 if taken). A password is 8 to 72 bytes, the most bcrypt reads. A failed login is always 401 "wrong username or password", whether or not the username exists. Changing a password and deleting an account are not built yet.
 
+**Everything else needs a login.** Every route in the tables above, apart from `/health` and the four account routes, answers 401 `unauthorized` without a valid session cookie, and each one acts only on the logged-in user's own data. That includes the genre and platform lists and IGDB search, which spends API quota. Sign-up stays open: this app is run locally for now, and a closed or invite-only sign-up is a question for M6.
+
 This replaces the original notes' `/api/user` and `/api/users` paths, and the user DELETE that pointed at `/api/games/{id}`.
 
 **Example: a playthrough response** (`GET /api/playthroughs/{id}`; the list endpoint returns `notes_count` instead of `notes`)

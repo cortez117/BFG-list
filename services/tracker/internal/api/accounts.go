@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"regexp"
@@ -110,6 +111,33 @@ func (h *handler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, user)
+}
+
+// userKey is the context key under which requireLogin stores the user's id.
+type userKey struct{}
+
+// requireLogin wraps a handler so that it only runs for a logged-in user, and
+// answers 401 otherwise. The handler finds out who it is with userID(r).
+func (h *handler) requireLogin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, err := h.currentUser(r)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "you are not logged in")
+			return
+		}
+		if err != nil {
+			h.serverError(w, r, err)
+			return
+		}
+		next(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user.ID)))
+	}
+}
+
+// userID is the id of the logged-in user. It is only meaningful inside a handler
+// wrapped by requireLogin; anywhere else it is 0, which owns nothing.
+func userID(r *http.Request) int64 {
+	id, _ := r.Context().Value(userKey{}).(int64)
+	return id
 }
 
 // currentUser finds who the request's session cookie belongs to. It returns

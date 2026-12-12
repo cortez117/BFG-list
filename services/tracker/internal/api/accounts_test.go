@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -40,8 +41,11 @@ func sessionOf(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
 }
 
 func TestFirstSignUpTakesOverTheSeededAccount(t *testing.T) {
-	router, pool := newTestRouterAndDB(t)
-	game := createTestGame(t, router, `{"name": "Entered before accounts"}`) // belongs to user 1
+	router, pool := newBareRouterAndDB(t)
+	var gameID int64 // a game entered before there were accounts, so it belongs to user 1
+	if err := pool.QueryRow(context.Background(), "INSERT INTO games (user_id, name) VALUES (1, 'Entered before accounts') RETURNING id").Scan(&gameID); err != nil {
+		t.Fatal(err)
+	}
 
 	rec := send(t, router, http.MethodPost, "/api/users", adrian)
 
@@ -50,7 +54,7 @@ func TestFirstSignUpTakesOverTheSeededAccount(t *testing.T) {
 		t.Errorf("user = %+v, want the seeded account, renamed", user)
 	}
 	var owner int64
-	if err := pool.QueryRow(context.Background(), "SELECT user_id FROM games WHERE id = $1", game.ID).Scan(&owner); err != nil || owner != 1 {
+	if err := pool.QueryRow(context.Background(), "SELECT user_id FROM games WHERE id = $1", gameID).Scan(&owner); err != nil || owner != 1 {
 		t.Errorf("the game's owner = %d, %v, want 1", owner, err)
 	}
 	if got := countRows(t, pool, "users"); got != 1 {
@@ -65,7 +69,7 @@ func TestFirstSignUpTakesOverTheSeededAccount(t *testing.T) {
 }
 
 func TestSignUpStartsASession(t *testing.T) {
-	router, pool := newTestRouterAndDB(t)
+	router, pool := newBareRouterAndDB(t)
 
 	rec := send(t, router, http.MethodPost, "/api/users", adrian)
 	cookie := sessionOf(t, rec)
@@ -98,7 +102,7 @@ func TestSignUpStartsASession(t *testing.T) {
 }
 
 func TestSessionCookieIsSecureBehindHTTPS(t *testing.T) {
-	router := newTestRouter(t)
+	router, _ := newBareRouterAndDB(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/users", strings.NewReader(adrian))
 	req.Header.Set("X-Forwarded-Proto", "https")
 	rec := httptest.NewRecorder()
@@ -111,7 +115,7 @@ func TestSessionCookieIsSecureBehindHTTPS(t *testing.T) {
 }
 
 func TestSignUpRejectsBadInput(t *testing.T) {
-	router, pool := newTestRouterAndDB(t)
+	router, pool := newBareRouterAndDB(t)
 	send(t, router, http.MethodPost, "/api/users", adrian)
 
 	for name, tt := range map[string]struct{ body, want string }{
@@ -137,7 +141,7 @@ func TestSignUpRejectsBadInput(t *testing.T) {
 }
 
 func TestUsernamesAreUniqueIgnoringCapitals(t *testing.T) {
-	router := newTestRouter(t)
+	router, _ := newBareRouterAndDB(t)
 	send(t, router, http.MethodPost, "/api/users", adrian)
 
 	for _, name := range []string{"Adrian", "adrian", "ADRIAN"} {
@@ -150,7 +154,7 @@ func TestUsernamesAreUniqueIgnoringCapitals(t *testing.T) {
 }
 
 func TestLogIn(t *testing.T) {
-	router := newTestRouter(t)
+	router, _ := newBareRouterAndDB(t)
 	signedUp := sessionOf(t, send(t, router, http.MethodPost, "/api/users", adrian))
 
 	rec := send(t, router, http.MethodPost, "/api/session", `{"username": " adrian ", "password": "hunter2hunter2"}`)
@@ -164,9 +168,9 @@ func TestLogIn(t *testing.T) {
 }
 
 func TestLogInFailuresAllLookTheSame(t *testing.T) {
-	router := newTestRouter(t)
+	router, _ := newBareRouterAndDB(t)
 	send(t, router, http.MethodPost, "/api/users", adrian)
-	fresh := newTestRouter(t) // here the seeded account still has no password
+	fresh, _ := newBareRouterAndDB(t) // here the seeded account still has no password
 
 	var bodies []string
 	for _, attempt := range []struct {
@@ -193,7 +197,7 @@ func TestLogInFailuresAllLookTheSame(t *testing.T) {
 }
 
 func TestLogOut(t *testing.T) {
-	router, pool := newTestRouterAndDB(t)
+	router, pool := newBareRouterAndDB(t)
 	cookie := sessionOf(t, send(t, router, http.MethodPost, "/api/users", adrian))
 
 	rec := sendAs(t, router, cookie, http.MethodDelete, "/api/session", "")
@@ -213,7 +217,7 @@ func TestLogOut(t *testing.T) {
 }
 
 func TestSessionsExpire(t *testing.T) {
-	router, pool := newTestRouterAndDB(t)
+	router, pool := newBareRouterAndDB(t)
 	cookie := sessionOf(t, send(t, router, http.MethodPost, "/api/users", adrian))
 
 	execSQL(t, pool, "UPDATE sessions SET expires_at = now() - interval '1 second'")
@@ -227,7 +231,7 @@ func TestSessionsExpire(t *testing.T) {
 }
 
 func TestMeNeedsALogin(t *testing.T) {
-	router := newTestRouter(t)
+	router, _ := newBareRouterAndDB(t)
 
 	for name, cookie := range map[string]*http.Cookie{
 		"no cookie":    nil,
@@ -240,5 +244,96 @@ func TestMeNeedsALogin(t *testing.T) {
 				t.Errorf("code = %q", body.Error.Code)
 			}
 		})
+	}
+}
+
+func TestEveryDataRouteNeedsALogin(t *testing.T) {
+	router, _ := newBareRouterAndDB(t)
+
+	// Every route of the API except health and the account routes. If a new
+	// route is added without requireLogin, add it here and this test fails.
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/playthroughs"},
+		{http.MethodPost, "/api/playthroughs"},
+		{http.MethodGet, "/api/playthroughs/1"},
+		{http.MethodPatch, "/api/playthroughs/1"},
+		{http.MethodDelete, "/api/playthroughs/1"},
+		{http.MethodGet, "/api/playthroughs/1/notes"},
+		{http.MethodPost, "/api/playthroughs/1/notes"},
+		{http.MethodPatch, "/api/playthroughs/1/notes/1"},
+		{http.MethodDelete, "/api/playthroughs/1/notes/1"},
+		{http.MethodGet, "/api/games"},
+		{http.MethodPost, "/api/games"},
+		{http.MethodGet, "/api/games/search?q=zelda"},
+		{http.MethodGet, "/api/games/1"},
+		{http.MethodPatch, "/api/games/1"},
+		{http.MethodDelete, "/api/games/1"},
+		{http.MethodGet, "/api/genres"},
+		{http.MethodGet, "/api/platforms"},
+		{http.MethodGet, "/api/stats"},
+	} {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
+			rec := send(t, router, route.method, route.path, `{}`)
+
+			body := decode[errorBody](t, rec, http.StatusUnauthorized)
+			if body.Error.Code != "unauthorized" {
+				t.Errorf("code = %q, want unauthorized", body.Error.Code)
+			}
+		})
+	}
+
+	// A cookie that is junk, or whose session is gone, is no better than none.
+	junk := &http.Cookie{Name: sessionCookie, Value: "junk"}
+	decode[errorBody](t, sendAs(t, router, junk, http.MethodGet, "/api/games", ""), http.StatusUnauthorized)
+
+	// Health stays open.
+	if rec := send(t, router, http.MethodGet, "/health", ""); rec.Code != http.StatusOK {
+		t.Errorf("GET /health = %d, want 200", rec.Code)
+	}
+}
+
+func TestLoggingOutLocksTheDataAgain(t *testing.T) {
+	router, _ := newBareRouterAndDB(t)
+	cookie := sessionOf(t, send(t, router, http.MethodPost, "/api/users", adrian))
+	decode[[]store.Game](t, sendAs(t, router, cookie, http.MethodGet, "/api/games", ""), http.StatusOK)
+
+	sendAs(t, router, cookie, http.MethodDelete, "/api/session", "")
+
+	decode[errorBody](t, sendAs(t, router, cookie, http.MethodGet, "/api/games", ""), http.StatusUnauthorized)
+}
+
+// Two real accounts, each logged in with its own cookie, see only their own data.
+func TestTwoAccountsSeeSeparateData(t *testing.T) {
+	router, _ := newBareRouterAndDB(t)
+	adrianCookie := sessionOf(t, send(t, router, http.MethodPost, "/api/users", adrian))
+	beaCookie := sessionOf(t, send(t, router, http.MethodPost, "/api/users", bea))
+
+	mine := decode[store.Game](t, sendAs(t, router, adrianCookie, http.MethodPost, "/api/games", `{"name": "Adrian's game"}`), http.StatusCreated)
+	hers := decode[store.Game](t, sendAs(t, router, beaCookie, http.MethodPost, "/api/games", `{"name": "Bea's game"}`), http.StatusCreated)
+	play := decode[store.Playthrough](t, sendAs(t, router, adrianCookie, http.MethodPost, "/api/playthroughs",
+		fmt.Sprintf(`{"game_id": %d, "status": "playing"}`, mine.ID)), http.StatusCreated)
+
+	for _, c := range []struct {
+		name   string
+		cookie *http.Cookie
+		want   int64
+	}{{"adrian", adrianCookie, mine.ID}, {"bea", beaCookie, hers.ID}} {
+		list := decode[[]store.Game](t, sendAs(t, router, c.cookie, http.MethodGet, "/api/games", ""), http.StatusOK)
+		if len(list) != 1 || list[0].ID != c.want {
+			t.Errorf("%s sees %+v, want only game %d", c.name, list, c.want)
+		}
+	}
+	// Bea cannot reach Adrian's game or playthrough, by id, to read or change.
+	for _, request := range []struct{ method, path, body string }{
+		{http.MethodGet, fmt.Sprintf("/api/games/%d", mine.ID), ""},
+		{http.MethodDelete, fmt.Sprintf("/api/games/%d", mine.ID), ""},
+		{http.MethodGet, fmt.Sprintf("/api/playthroughs/%d", play.ID), ""},
+		{http.MethodPatch, fmt.Sprintf("/api/playthroughs/%d", play.ID), `{"status": "dropped"}`},
+		{http.MethodGet, fmt.Sprintf("/api/playthroughs/%d/notes", play.ID), ""},
+	} {
+		decode[errorBody](t, sendAs(t, router, beaCookie, request.method, request.path, request.body), http.StatusNotFound)
+	}
+	if playthroughs := decode[[]store.Playthrough](t, sendAs(t, router, beaCookie, http.MethodGet, "/api/playthroughs", ""), http.StatusOK); len(playthroughs) != 0 {
+		t.Errorf("bea sees playthroughs %+v, want none", playthroughs)
 	}
 }

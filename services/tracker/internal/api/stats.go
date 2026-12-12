@@ -3,7 +3,7 @@ package api
 import "net/http"
 
 func (h *handler) getStats(w http.ResponseWriter, r *http.Request) {
-	stats, err := h.store.Stats(r.Context(), currentUserID)
+	stats, err := h.store.Stats(r.Context(), userID(r))
 	if err != nil {
 		h.serverError(w, r, err)
 		return

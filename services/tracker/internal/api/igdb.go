@@ -52,7 +52,7 @@ func (h *handler) searchGames(w http.ResponseWriter, r *http.Request) {
 	for _, f := range found {
 		igdbIDs = append(igdbIDs, f.IGDBID)
 	}
-	ours, err := h.store.GameIDsByIGDBID(r.Context(), currentUserID, igdbIDs)
+	ours, err := h.store.GameIDsByIGDBID(r.Context(), userID(r), igdbIDs)
 	if err != nil {
 		h.serverError(w, r, err)
 		return

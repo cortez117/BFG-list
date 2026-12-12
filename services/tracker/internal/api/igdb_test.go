@@ -47,7 +47,8 @@ func newIGDBRouter(t *testing.T) (http.Handler, *fakeIGDB, *pgxpool.Pool) {
 		TimeToBeatMinutes: &minutes,
 	}}
 	pool := testdb.New(t)
-	return NewRouter(store.New(pool), fake, discardLogger()), fake, pool
+	router := NewRouter(store.New(pool), fake, discardLogger())
+	return loggedInAsSeededUser(t, pool, router), fake, pool
 }
 
 func TestImportGame(t *testing.T) {
@@ -144,7 +145,7 @@ func TestSearchMarksGamesInTheCatalog(t *testing.T) {
 }
 
 func TestSearchNeedsText(t *testing.T) {
-	router := NewRouter(nil, nil, discardLogger()) // rejected before anything is used
+	router := newTestRouter(t)
 	for _, path := range []string{
 		"/api/games/search", "/api/games/search?q=+", "/api/games/search?q=" + strings.Repeat("a", 101),
 		"/api/games/search?q=a&q=b", "/api/games/search?q=a&limit=5",
