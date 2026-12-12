@@ -4,11 +4,17 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { App } from '../App'
+import { meKey } from '../api/session'
 
-/** Renders the whole app as if the browser were at the given address. */
-export function renderApp(path = '/') {
+/**
+ * Renders the whole app as if the browser were at the given address. By default
+ * someone is already logged in, so the pages can be tested on their own. Pass
+ * `loggedIn: false` to start with the login check still to be made.
+ */
+export function renderApp(path = '/', { loggedIn = true } = {}) {
   // A new cache for each test, and no retries, so failures show at once.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (loggedIn) queryClient.setQueryData(meKey, { id: 1, username: 'tester' })
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={queryClient}>
