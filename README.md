@@ -24,6 +24,13 @@ Stop with `Ctrl+C`; `docker compose down` removes the containers (add `-v` to al
 Saved changes to the web app appear in the browser straight away. After adding or updating an npm
 package, run `docker compose up --build -V`, because `-V` replaces the container's old packages.
 
+## Your account
+
+The app asks you to log in. On a fresh database the first **Sign up** takes over the account that
+existed before logins, with all its games and playthroughs, so make that one yours before anyone
+else signs up. Later sign-ups get separate accounts with their own games. Sign-up is open to anyone
+who can reach the app, which is fine locally.
+
 ## IGDB search
 
 Searching for games needs free credentials from Twitch, which owns IGDB:

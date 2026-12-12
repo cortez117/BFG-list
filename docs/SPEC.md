@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: M4 complete
+> Status: M5 complete
 
 ## 1. Overview & goals
 
@@ -33,6 +33,7 @@ Because of goal 2, some choices here (microservices from day one, the standard l
   - with only one date, that date's year
   - with no dates, as most `backlog` entries are, under a **No date** tab
 - **Game details** are shared by every playthrough of that game: name, cover art, release year, genres, and time to beat.
+- **Accounts.** Anyone can sign up with a username and password, and must log in to see or change anything. The first sign-up takes over the account that existed before login, with its games and playthroughs.
 - **Each user has their own games.** A user sees only the games they added. Two users can each have their own copy of the same IGDB game, and editing or deleting one affects only that copy.
 - **Add games by searching IGDB.** Type a name, choose a result, and the name, cover, genres, release year and time to beat are filled in.
 - **Manual entry and override.** A game can be added by hand without IGDB. Time to beat can always be entered or overridden by hand, for example when IGDB has no data.
@@ -51,7 +52,7 @@ The playthrough list can be sorted by:
 It can be filtered by genre, platform, status, year started and year completed.
 
 ### Later
-- Multiple users with login (M5)
+- Closing or limiting sign-up, login rate limiting, changing a password and deleting an account (around M6)
 
 ## 3. Architecture
 
@@ -415,7 +416,7 @@ Each milestone ends with a **done when** check. That check is how the milestone 
 | **M2** | React UI | A playthrough list shown a year at a time, with sort and filter controls, pages to add, edit and delete games, a form to add and edit playthroughs (game chosen by hand), a playthrough detail page with the notes log (add, edit, delete entries), delete, and loading and error states | You can enter, edit, sort and delete real games entirely from the browser |
 | **M3** | igdb-service | Twitch token handling, search and details endpoints, caching, rate limiting. Tracker's search endpoint and import by `igdb_id`. A search-to-add flow in the UI with covers. Manual time-to-beat override | Searching a title and choosing a result adds it with a cover, genres and time to beat (or prompts for one). When igdb-service is down, the rest of the app still works |
 | **M4** | Polish & stats | Input validation on both sides, empty states, a stats page (completed per year, average rating, time per genre) | Bad input shows a clear message, and the stats page matches the data |
-| **M5** | Multi-user | Sign-up and login (sessions or JWT, decided at the time), `/api/users`, scoping every query to the logged-in user. Optional API gateway | Two accounts see separate lists, and requests without login are rejected |
+| **M5** | Multi-user | Sign-up and login with sessions, scoping every query to the logged-in user, login and sign-up pages. No API gateway: tracker-service is still the only public service | Two accounts see separate lists, and requests without login are rejected |
 | **M6** | Deploy to AWS | Container images pushed to ECR, services on ECS Fargate (or one EC2 or Lightsail instance to keep costs low), RDS Postgres, the web app on S3 + CloudFront, secrets in SSM or Secrets Manager | The site is live at a public URL, with the IGDB secret kept out of the repo |
 
 ## 9. Decisions
@@ -425,7 +426,7 @@ Each milestone ends with a **done when** check. That check is how the milestone 
 | Name | **BFG** |
 | Rating scale | **0–10 with one decimal** (`NUMERIC(3,1)`) |
 | Notes while playing | **A log of dated entries** (`playthrough_notes` table) |
-| Auth (sessions vs JWT) | **Decide at M5** |
+| Auth (sessions vs JWT) | **Sessions** (decided 2026-12). A random token in an `HttpOnly` cookie, with only its hash stored, so a login can be ended on the server at once. JWTs cannot be revoked without extra storage, and this app has one backend and one web app |
 | AWS hosting | See the cost estimate below; decide at M6 |
 
 ### AWS cost estimate (for M6)
