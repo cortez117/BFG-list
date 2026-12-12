@@ -11,9 +11,6 @@ import (
 	"github.com/cortez117/BFG-list/services/tracker/internal/store"
 )
 
-// currentUserID is who every request acts as until M5 adds login.
-const currentUserID int64 = 1
-
 // Limits on what a playthrough may contain.
 const (
 	maxRating              = 10
@@ -55,7 +52,7 @@ func (h *handler) listPlaythroughs(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err.Error())
 		return
 	}
-	list, err := h.store.ListPlaythroughs(r.Context(), currentUserID, query)
+	list, err := h.store.ListPlaythroughs(r.Context(), userID(r), query)
 	if err != nil {
 		h.serverError(w, r, err)
 		return
@@ -68,7 +65,7 @@ func (h *handler) getPlaythrough(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	playthrough, err := h.store.GetPlaythrough(r.Context(), currentUserID, id)
+	playthrough, err := h.store.GetPlaythrough(r.Context(), userID(r), id)
 	if err != nil {
 		h.playthroughError(w, r, id, err)
 		return
@@ -103,7 +100,7 @@ func (h *handler) createPlaythrough(w http.ResponseWriter, r *http.Request) {
 	// The request is known to be good before IGDB is asked for anything.
 	var imp *store.Import
 	if req.IGDBID != nil {
-		game, err := h.store.GameByIGDBID(r.Context(), *req.IGDBID)
+		game, err := h.store.GameByIGDBID(r.Context(), userID(r), *req.IGDBID)
 		switch {
 		case err == nil:
 			fields.GameID = game.ID
@@ -120,7 +117,7 @@ func (h *handler) createPlaythrough(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	playthrough, err := h.store.CreatePlaythrough(r.Context(), currentUserID, fields, imp)
+	playthrough, err := h.store.CreatePlaythrough(r.Context(), userID(r), fields, imp)
 	if err != nil {
 		h.playthroughError(w, r, 0, err)
 		return
@@ -140,7 +137,7 @@ func (h *handler) updatePlaythrough(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// req.apply is a method value: it already carries req with it.
-	playthrough, err := h.store.UpdatePlaythrough(r.Context(), currentUserID, id, req.apply)
+	playthrough, err := h.store.UpdatePlaythrough(r.Context(), userID(r), id, req.apply)
 	if err != nil {
 		h.playthroughError(w, r, id, err)
 		return
@@ -153,7 +150,7 @@ func (h *handler) deletePlaythrough(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.store.DeletePlaythrough(r.Context(), currentUserID, id); err != nil {
+	if err := h.store.DeletePlaythrough(r.Context(), userID(r), id); err != nil {
 		h.playthroughError(w, r, id, err)
 		return
 	}
@@ -275,7 +272,7 @@ func (h *handler) playthroughError(w http.ResponseWriter, r *http.Request, id in
 	case errors.Is(err, store.ErrNotFound):
 		notFound(w, fmt.Sprintf("playthrough %d not found", id))
 	case errors.Is(err, store.ErrUnknownGame):
-		badRequest(w, "game_id is not a game in the catalog")
+		badRequest(w, "game_id is not one of your games")
 	case errors.Is(err, store.ErrUnknownPlatform):
 		badRequest(w, "platform_id is not a platform that exists")
 	default:

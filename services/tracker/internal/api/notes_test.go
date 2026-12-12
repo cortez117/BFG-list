@@ -213,7 +213,8 @@ func TestOtherUsersNotesAreHidden(t *testing.T) {
 	router, pool := newTestRouterAndDB(t)
 	createTestGame(t, router, `{"name": "Game"}`)
 	execSQL(t, pool, `INSERT INTO users (username) VALUES ('second');
-		INSERT INTO playthroughs (user_id, game_id) VALUES (2, 1);
+		INSERT INTO games (user_id, name) VALUES (2, 'Theirs');
+		INSERT INTO playthroughs (user_id, game_id) VALUES (2, 2);
 		INSERT INTO playthrough_notes (playthrough_id, body) VALUES (1, 'private')`)
 
 	for _, request := range []struct{ method, path, body string }{

@@ -30,7 +30,7 @@ func (h *handler) listNotes(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err.Error())
 		return
 	}
-	notes, err := h.store.ListNotes(r.Context(), currentUserID, playthroughID)
+	notes, err := h.store.ListNotes(r.Context(), userID(r), playthroughID)
 	if err != nil {
 		h.noteError(w, r, playthroughID, 0, err)
 		return
@@ -58,7 +58,7 @@ func (h *handler) createNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	note, err := h.store.CreateNote(r.Context(), currentUserID, playthroughID, fields)
+	note, err := h.store.CreateNote(r.Context(), userID(r), playthroughID, fields)
 	if err != nil {
 		h.noteError(w, r, playthroughID, 0, err)
 		return
@@ -76,7 +76,7 @@ func (h *handler) updateNote(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	note, err := h.store.UpdateNote(r.Context(), currentUserID, playthroughID, noteID, req.apply)
+	note, err := h.store.UpdateNote(r.Context(), userID(r), playthroughID, noteID, req.apply)
 	if err != nil {
 		h.noteError(w, r, playthroughID, noteID, err)
 		return
@@ -89,7 +89,7 @@ func (h *handler) deleteNote(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.store.DeleteNote(r.Context(), currentUserID, playthroughID, noteID); err != nil {
+	if err := h.store.DeleteNote(r.Context(), userID(r), playthroughID, noteID); err != nil {
 		h.noteError(w, r, playthroughID, noteID, err)
 		return
 	}

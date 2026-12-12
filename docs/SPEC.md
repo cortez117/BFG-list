@@ -1,6 +1,6 @@
 # BFG — Game Tracking Site: Spec & Roadmap
 
-> Status: M4 complete
+> Status: M5 complete
 
 ## 1. Overview & goals
 
@@ -33,6 +33,8 @@ Because of goal 2, some choices here (microservices from day one, the standard l
   - with only one date, that date's year
   - with no dates, as most `backlog` entries are, under a **No date** tab
 - **Game details** are shared by every playthrough of that game: name, cover art, release year, genres, and time to beat.
+- **Accounts.** Anyone can sign up with a username and password, and must log in to see or change anything. The first sign-up takes over the account that existed before login, with its games and playthroughs.
+- **Each user has their own games.** A user sees only the games they added. Two users can each have their own copy of the same IGDB game, and editing or deleting one affects only that copy.
 - **Add games by searching IGDB.** Type a name, choose a result, and the name, cover, genres, release year and time to beat are filled in.
 - **Manual entry and override.** A game can be added by hand without IGDB. Time to beat can always be entered or overridden by hand, for example when IGDB has no data.
 - **Stats.** A page with games completed, average rating and time played, a chart of completions per year, and a chart of time per genre that shows recorded and estimated time apart.
@@ -50,7 +52,7 @@ The playthrough list can be sorted by:
 It can be filtered by genre, platform, status, year started and year completed.
 
 ### Later
-- Multiple users with login (M5)
+- Closing or limiting sign-up, login rate limiting, changing a password and deleting an account (around M6)
 
 ## 3. Architecture
 
@@ -108,21 +110,35 @@ users 1───* playthroughs *───1 games *───* genres
 ```sql
 CREATE TABLE users (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    username    TEXT NOT NULL UNIQUE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    username       TEXT NOT NULL UNIQUE,
+    password_hash  TEXT,                      -- bcrypt; NULL until the account has a password
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
--- Single-user mode: a seed migration inserts user id 1. All requests act as that user until M5.
+-- Also UNIQUE (lower(username)), so "Ada" and "ada" cannot both exist.
+-- A seed migration inserts user id 1 with no password. The first person to sign up
+-- takes that account over (the username and password are written onto it), so the
+-- games and playthroughs entered before accounts existed are theirs.
+
+CREATE TABLE sessions (
+    token_hash  BYTEA PRIMARY KEY,            -- SHA-256 of the token in the browser's cookie
+    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at  TIMESTAMPTZ NOT NULL          -- 30 days after login
+);
 
 CREATE TABLE games (
     id                    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    igdb_id               BIGINT UNIQUE,          -- NULL for manually entered games
+    user_id               BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    igdb_id               BIGINT,                 -- NULL for manually entered games; unique per user
     name                  TEXT NOT NULL,
     cover_url             TEXT,
     release_year          SMALLINT,
     time_to_beat_minutes  INTEGER CHECK (time_to_beat_minutes > 0),
     time_to_beat_source   TEXT CHECK (time_to_beat_source IN ('igdb', 'manual')),
     created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, igdb_id),
+    UNIQUE (id, user_id)    -- lets playthroughs point at a game and its owner together
 );
 
 CREATE TABLE genres (
@@ -144,7 +160,7 @@ CREATE TABLE platforms (
 CREATE TABLE playthroughs (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    game_id         BIGINT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    game_id         BIGINT NOT NULL,
     platform_id     BIGINT REFERENCES platforms(id),
     status          TEXT NOT NULL DEFAULT 'backlog'
                     CHECK (status IN ('backlog', 'playing', 'completed', 'dropped')),
@@ -154,7 +170,8 @@ CREATE TABLE playthroughs (
     final_thoughts  TEXT,
     minutes_played  INTEGER CHECK (minutes_played > 0),  -- NULL means not recorded
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    FOREIGN KEY (game_id, user_id) REFERENCES games(id, user_id) ON DELETE CASCADE
 );
 
 CREATE INDEX ON playthroughs (user_id);
@@ -177,7 +194,8 @@ CREATE INDEX ON playthrough_notes (playthrough_id, noted_at);
 - **Platform belongs to the playthrough, not the game.** A game comes out on many platforms, but each run is played on one.
 - **Time to beat is stored as whole minutes**, which makes it easy to sort and compare. The `time_to_beat_source` column records whether the value came from IGDB or was entered by hand, so a refresh from IGDB never overwrites a manual value.
 - **Notes are a separate table** so each entry has its own date and can be edited or deleted on its own. `noted_at` is set by default but can be changed, so notes from a past session can be backdated. Deleting a playthrough deletes its notes.
-- **Deleting a game deletes its playthroughs** and their notes, so a game can always be removed. Games are shared by all users, so M5 has to decide who may delete one.
+- **Deleting a game deletes its playthroughs** and their notes, so a game can always be removed.
+- **Games belong to one user.** `UNIQUE (user_id, igdb_id)` lets each user add a given IGDB game once, and `UNIQUE (id, user_id)` lets `playthroughs` use a foreign key on `(game_id, user_id)`, so the database itself refuses a playthrough of another user's game. Genres and platforms stay shared lists.
 - **Ratings use `NUMERIC(3,1)`**, so values like 8.5 are stored exactly, with no floating-point rounding.
 - **"Year started" and "year completed" are worked out from the dates** with `EXTRACT(YEAR FROM ...)` rather than stored separately.
 - **The two "relations" in the original notes are both answered by `playthroughs`.** "Which users played a game?" and "which games has a user played?" are both simple joins through it.
@@ -228,12 +246,12 @@ Query parameters for `GET /api/playthroughs`, for example `?status=completed&sor
 
 | Method & path | Purpose |
 |---|---|
-| `GET /api/games` | List the games in the catalog |
+| `GET /api/games` | List the current user's games |
 | `POST /api/games` | Add a game by hand, or import one by sending only `{ "igdb_id": 119133 }` (201, or 200 with the existing game if it was imported before) |
 | `GET /api/games/{id}` | Get one game |
 | `PATCH /api/games/{id}` | Edit a game, such as a manual time-to-beat value (this sets the source to `manual`) |
 | `DELETE /api/games/{id}` | Delete a game, along with its playthroughs and their notes |
-| `GET /api/games/search?q=` | Search IGDB through igdb-service. Each result has a `game_id` if it's already in the catalog, and `null` otherwise |
+| `GET /api/games/search?q=` | Search IGDB through igdb-service. Each result has a `game_id` if the current user already has it, and `null` otherwise |
 
 An import takes the name, cover, release year, genres and time to beat from IGDB. If IGDB can't be reached, searching and importing answer 502 and everything else keeps working.
 
@@ -279,7 +297,20 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
 |---|---|
 | `GET /health` | Health check |
 
-**Users** (deferred to M5): `GET/POST /api/users`, `GET/PATCH/DELETE /api/users/{id}`, plus authentication endpoints. This fixes two problems in the original notes: the mixed `/api/user` and `/api/users` paths, and the user DELETE that pointed at `/api/games/{id}`.
+**Accounts and login.** Logging in uses sessions: the server makes a random token, stores only its hash, and sends the token in an `HttpOnly`, `SameSite=Lax` cookie named `bfg_session` (also `Secure` behind HTTPS). A session lasts 30 days.
+
+| Method & path | Purpose |
+|---|---|
+| `POST /api/users` | Sign up with `{ "username", "password" }`. Answers 201 with the user and logs in. The first sign-up takes over the seeded account |
+| `GET /api/users/me` | Who is logged in: `{ "id", "username" }`. 401 if nobody is |
+| `POST /api/session` | Log in with `{ "username", "password" }`. Answers 201 with the user and sets the cookie |
+| `DELETE /api/session` | Log out. Always 204 |
+
+A username is 3 to 30 letters, digits, dots, dashes or underscores, and is unique ignoring capitals (409 if taken). A password is 8 to 72 bytes, the most bcrypt reads. A failed login is always 401 "wrong username or password", whether or not the username exists. Changing a password and deleting an account are not built yet.
+
+**Everything else needs a login.** Every route in the tables above, apart from `/health` and the four account routes, answers 401 `unauthorized` without a valid session cookie, and each one acts only on the logged-in user's own data. That includes the genre and platform lists and IGDB search, which spends API quota. Sign-up stays open: this app is run locally for now, and a closed or invite-only sign-up is a question for M6.
+
+This replaces the original notes' `/api/user` and `/api/users` paths, and the user DELETE that pointed at `/api/games/{id}`.
 
 **Example: a playthrough response** (`GET /api/playthroughs/{id}`; the list endpoint returns `notes_count` instead of `notes`)
 ```json
@@ -310,7 +341,7 @@ The body for adding by hand is shown below. Only `name` is required. `PATCH` tak
 }
 ```
 
-**Errors.** Every error uses the same format and a matching HTTP status: 400 for bad input, 404 when something isn't found, 409 for a conflict, and 502 when IGDB fails upstream.
+**Errors.** Every error uses the same format and a matching HTTP status: 400 for bad input, 401 when not logged in, 404 when something isn't found, 409 for a conflict, and 502 when IGDB fails upstream.
 ```json
 { "error": { "code": "not_found", "message": "playthrough 42 not found" } }
 ```
@@ -385,7 +416,7 @@ Each milestone ends with a **done when** check. That check is how the milestone 
 | **M2** | React UI | A playthrough list shown a year at a time, with sort and filter controls, pages to add, edit and delete games, a form to add and edit playthroughs (game chosen by hand), a playthrough detail page with the notes log (add, edit, delete entries), delete, and loading and error states | You can enter, edit, sort and delete real games entirely from the browser |
 | **M3** | igdb-service | Twitch token handling, search and details endpoints, caching, rate limiting. Tracker's search endpoint and import by `igdb_id`. A search-to-add flow in the UI with covers. Manual time-to-beat override | Searching a title and choosing a result adds it with a cover, genres and time to beat (or prompts for one). When igdb-service is down, the rest of the app still works |
 | **M4** | Polish & stats | Input validation on both sides, empty states, a stats page (completed per year, average rating, time per genre) | Bad input shows a clear message, and the stats page matches the data |
-| **M5** | Multi-user | Sign-up and login (sessions or JWT, decided at the time), `/api/users`, scoping every query to the logged-in user. Optional API gateway | Two accounts see separate lists, and requests without login are rejected |
+| **M5** | Multi-user | Sign-up and login with sessions, scoping every query to the logged-in user, login and sign-up pages. No API gateway: tracker-service is still the only public service | Two accounts see separate lists, and requests without login are rejected |
 | **M6** | Deploy to AWS | Container images pushed to ECR, services on ECS Fargate (or one EC2 or Lightsail instance to keep costs low), RDS Postgres, the web app on S3 + CloudFront, secrets in SSM or Secrets Manager | The site is live at a public URL, with the IGDB secret kept out of the repo |
 
 ## 9. Decisions
@@ -395,7 +426,7 @@ Each milestone ends with a **done when** check. That check is how the milestone 
 | Name | **BFG** |
 | Rating scale | **0–10 with one decimal** (`NUMERIC(3,1)`) |
 | Notes while playing | **A log of dated entries** (`playthrough_notes` table) |
-| Auth (sessions vs JWT) | **Decide at M5** |
+| Auth (sessions vs JWT) | **Sessions** (decided 2026-12). A random token in an `HttpOnly` cookie, with only its hash stored, so a login can be ended on the server at once. JWTs cannot be revoked without extra storage, and this app has one backend and one web app |
 | AWS hosting | See the cost estimate below; decide at M6 |
 
 ### AWS cost estimate (for M6)

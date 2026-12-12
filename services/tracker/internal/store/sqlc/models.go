@@ -18,6 +18,7 @@ type Game struct {
 	TimeToBeatSource  *string
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	UserID            int64
 }
 
 type GameGenre struct {
@@ -59,8 +60,16 @@ type PlaythroughNote struct {
 	UpdatedAt     time.Time
 }
 
-type User struct {
-	ID        int64
-	Username  string
+type Session struct {
+	TokenHash []byte
+	UserID    int64
 	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+type User struct {
+	ID           int64
+	Username     string
+	CreatedAt    time.Time
+	PasswordHash *string
 }

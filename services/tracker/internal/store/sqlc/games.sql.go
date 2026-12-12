@@ -51,12 +51,13 @@ func (q *Queries) AddGenres(ctx context.Context, names []string) error {
 }
 
 const createGame = `-- name: CreateGame :one
-INSERT INTO games (name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at
+INSERT INTO games (user_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at, user_id
 `
 
 type CreateGameParams struct {
+	UserID            int64
 	Name              string
 	CoverUrl          *string
 	ReleaseYear       *int16
@@ -66,6 +67,7 @@ type CreateGameParams struct {
 
 func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, error) {
 	row := q.db.QueryRow(ctx, createGame,
+		arg.UserID,
 		arg.Name,
 		arg.CoverUrl,
 		arg.ReleaseYear,
@@ -83,18 +85,20 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		&i.TimeToBeatSource,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const createImportedGame = `-- name: CreateImportedGame :one
-INSERT INTO games (igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
-VALUES ($1, $2, $3, $4, $5, $6)
-ON CONFLICT (igdb_id) DO NOTHING
+INSERT INTO games (user_id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (user_id, igdb_id) DO NOTHING
 RETURNING id
 `
 
 type CreateImportedGameParams struct {
+	UserID            int64
 	IgdbID            *int64
 	Name              string
 	CoverUrl          *string
@@ -103,9 +107,10 @@ type CreateImportedGameParams struct {
 	TimeToBeatSource  *string
 }
 
-// Returns no row when the game was imported before.
+// Returns no row when this user imported the game before.
 func (q *Queries) CreateImportedGame(ctx context.Context, arg CreateImportedGameParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createImportedGame,
+		arg.UserID,
 		arg.IgdbID,
 		arg.Name,
 		arg.CoverUrl,
@@ -119,13 +124,18 @@ func (q *Queries) CreateImportedGame(ctx context.Context, arg CreateImportedGame
 }
 
 const deleteGame = `-- name: DeleteGame :execrows
-DELETE FROM games WHERE id = $1
+DELETE FROM games WHERE id = $1 AND user_id = $2
 `
+
+type DeleteGameParams struct {
+	ID     int64
+	UserID int64
+}
 
 // The database also removes the game's genre links, playthroughs and notes
 // (ON DELETE CASCADE). :execrows returns how many games were deleted.
-func (q *Queries) DeleteGame(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteGame, id)
+func (q *Queries) DeleteGame(ctx context.Context, arg DeleteGameParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteGame, arg.ID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -142,11 +152,16 @@ func (q *Queries) DeleteGameGenres(ctx context.Context, gameID int64) error {
 }
 
 const getGame = `-- name: GetGame :one
-SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at FROM games WHERE id = $1
+SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at, user_id FROM games WHERE id = $1 AND user_id = $2
 `
 
-func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
-	row := q.db.QueryRow(ctx, getGame, id)
+type GetGameParams struct {
+	ID     int64
+	UserID int64
+}
+
+func (q *Queries) GetGame(ctx context.Context, arg GetGameParams) (Game, error) {
+	row := q.db.QueryRow(ctx, getGame, arg.ID, arg.UserID)
 	var i Game
 	err := row.Scan(
 		&i.ID,
@@ -158,16 +173,22 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 		&i.TimeToBeatSource,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const getGameByIGDBID = `-- name: GetGameByIGDBID :one
-SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at FROM games WHERE igdb_id = $1
+SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at, user_id FROM games WHERE user_id = $1 AND igdb_id = $2
 `
 
-func (q *Queries) GetGameByIGDBID(ctx context.Context, igdbID *int64) (Game, error) {
-	row := q.db.QueryRow(ctx, getGameByIGDBID, igdbID)
+type GetGameByIGDBIDParams struct {
+	UserID int64
+	IgdbID *int64
+}
+
+func (q *Queries) GetGameByIGDBID(ctx context.Context, arg GetGameByIGDBIDParams) (Game, error) {
+	row := q.db.QueryRow(ctx, getGameByIGDBID, arg.UserID, arg.IgdbID)
 	var i Game
 	err := row.Scan(
 		&i.ID,
@@ -179,18 +200,24 @@ func (q *Queries) GetGameByIGDBID(ctx context.Context, igdbID *int64) (Game, err
 		&i.TimeToBeatSource,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const getGameForUpdate = `-- name: GetGameForUpdate :one
-SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at FROM games WHERE id = $1 FOR UPDATE
+SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at, user_id FROM games WHERE id = $1 AND user_id = $2 FOR UPDATE
 `
+
+type GetGameForUpdateParams struct {
+	ID     int64
+	UserID int64
+}
 
 // FOR UPDATE locks the row until the transaction ends, so two edits to the same
 // game cannot overwrite each other.
-func (q *Queries) GetGameForUpdate(ctx context.Context, id int64) (Game, error) {
-	row := q.db.QueryRow(ctx, getGameForUpdate, id)
+func (q *Queries) GetGameForUpdate(ctx context.Context, arg GetGameForUpdateParams) (Game, error) {
+	row := q.db.QueryRow(ctx, getGameForUpdate, arg.ID, arg.UserID)
 	var i Game
 	err := row.Scan(
 		&i.ID,
@@ -202,19 +229,20 @@ func (q *Queries) GetGameForUpdate(ctx context.Context, id int64) (Game, error) 
 		&i.TimeToBeatSource,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const listGames = `-- name: ListGames :many
 
-SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at FROM games ORDER BY lower(name), id
+SELECT id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at, user_id FROM games WHERE user_id = $1 ORDER BY lower(name), id
 `
 
 // The comment above each query names the Go method sqlc generates.
 // :one returns a single row, :many a slice, :exec nothing but an error.
-func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
-	rows, err := q.db.Query(ctx, listGames)
+func (q *Queries) ListGames(ctx context.Context, userID int64) ([]Game, error) {
+	rows, err := q.db.Query(ctx, listGames, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -232,6 +260,7 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 			&i.TimeToBeatSource,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UserID,
 		); err != nil {
 			return nil, err
 		}
@@ -244,16 +273,22 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 }
 
 const listGamesByIGDBIDs = `-- name: ListGamesByIGDBIDs :many
-SELECT id, igdb_id FROM games WHERE igdb_id = ANY($1::bigint[])
+SELECT id, igdb_id FROM games
+WHERE user_id = $1 AND igdb_id = ANY($2::bigint[])
 `
+
+type ListGamesByIGDBIDsParams struct {
+	UserID  int64
+	IgdbIds []int64
+}
 
 type ListGamesByIGDBIDsRow struct {
 	ID     int64
 	IgdbID *int64
 }
 
-func (q *Queries) ListGamesByIGDBIDs(ctx context.Context, igdbIds []int64) ([]ListGamesByIGDBIDsRow, error) {
-	rows, err := q.db.Query(ctx, listGamesByIGDBIDs, igdbIds)
+func (q *Queries) ListGamesByIGDBIDs(ctx context.Context, arg ListGamesByIGDBIDsParams) ([]ListGamesByIGDBIDsRow, error) {
+	rows, err := q.db.Query(ctx, listGamesByIGDBIDs, arg.UserID, arg.IgdbIds)
 	if err != nil {
 		return nil, err
 	}
@@ -315,8 +350,8 @@ SET name = $2,
     time_to_beat_minutes = $5,
     time_to_beat_source = $6,
     updated_at = now()
-WHERE id = $1
-RETURNING id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at
+WHERE id = $1 AND user_id = $7
+RETURNING id, igdb_id, name, cover_url, release_year, time_to_beat_minutes, time_to_beat_source, created_at, updated_at, user_id
 `
 
 type UpdateGameParams struct {
@@ -326,6 +361,7 @@ type UpdateGameParams struct {
 	ReleaseYear       *int16
 	TimeToBeatMinutes *int32
 	TimeToBeatSource  *string
+	UserID            int64
 }
 
 func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, error) {
@@ -336,6 +372,7 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		arg.ReleaseYear,
 		arg.TimeToBeatMinutes,
 		arg.TimeToBeatSource,
+		arg.UserID,
 	)
 	var i Game
 	err := row.Scan(
@@ -348,6 +385,7 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		&i.TimeToBeatSource,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }

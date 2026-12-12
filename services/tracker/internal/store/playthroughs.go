@@ -144,7 +144,7 @@ func (s *Store) CreatePlaythrough(ctx context.Context, userID int64, fields Play
 	var created PlaythroughDetail
 	err := s.inTx(ctx, func(q *sqlc.Queries) error {
 		if imp != nil {
-			gameID, _, err := importGame(ctx, q, *imp)
+			gameID, _, err := importGame(ctx, q, userID, *imp)
 			if err != nil {
 				return err
 			}

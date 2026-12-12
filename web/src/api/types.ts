@@ -114,3 +114,15 @@ export interface IgdbResult {
   /** The id in our catalog, or null if we do not have it yet. */
   game_id: number | null
 }
+
+/** Who is logged in. */
+export interface User {
+  id: number
+  username: string
+}
+
+/** What signing up and logging in send. */
+export interface Credentials {
+  username: string
+  password: string
+}

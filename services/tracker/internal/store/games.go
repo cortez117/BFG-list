@@ -17,7 +17,7 @@ const (
 	SourceManual = "manual"
 )
 
-// Game is a game in the catalog. A nil pointer field means "unknown" and
+// Game is a game in a user's collection. A nil pointer field means "unknown" and
 // appears as null in JSON.
 type Game struct {
 	ID                int64   `json:"id"`
@@ -41,25 +41,27 @@ type GameFields struct {
 	GenreIDs          []int64
 }
 
-// ListGames returns the whole catalog, by name.
-func (s *Store) ListGames(ctx context.Context) ([]Game, error) {
-	rows, err := s.queries.ListGames(ctx)
+// ListGames returns the user's games, by name.
+func (s *Store) ListGames(ctx context.Context, userID int64) ([]Game, error) {
+	rows, err := s.queries.ListGames(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list games: %w", err)
 	}
 	return withGenres(ctx, s.queries, rows)
 }
 
-// GetGame returns one game, or ErrNotFound.
-func (s *Store) GetGame(ctx context.Context, id int64) (Game, error) {
-	return getGame(ctx, s.queries, id)
+// GetGame returns one of the user's games, or ErrNotFound. Another user's game
+// is not found either.
+func (s *Store) GetGame(ctx context.Context, userID, id int64) (Game, error) {
+	return getGame(ctx, s.queries, userID, id)
 }
 
-// CreateGame adds a game and its genres.
-func (s *Store) CreateGame(ctx context.Context, fields GameFields) (Game, error) {
+// CreateGame adds a game and its genres to the user's games.
+func (s *Store) CreateGame(ctx context.Context, userID int64, fields GameFields) (Game, error) {
 	var game Game
 	err := s.inTx(ctx, func(q *sqlc.Queries) error {
 		row, err := q.CreateGame(ctx, sqlc.CreateGameParams{
+			UserID:            userID,
 			Name:              fields.Name,
 			CoverUrl:          fields.CoverURL,
 			ReleaseYear:       convert[int16](fields.ReleaseYear),
@@ -72,7 +74,7 @@ func (s *Store) CreateGame(ctx context.Context, fields GameFields) (Game, error)
 		if err := setGenres(ctx, q, row.ID, fields.GenreIDs); err != nil {
 			return err
 		}
-		game, err = getGame(ctx, q, row.ID)
+		game, err = getGame(ctx, q, userID, row.ID)
 		return err
 	})
 	return game, err
@@ -81,10 +83,10 @@ func (s *Store) CreateGame(ctx context.Context, fields GameFields) (Game, error)
 // UpdateGame changes a game. It passes the current values to change, which edits
 // them in place; the result is then saved. If change returns an error, nothing is
 // saved and that error is returned. All of this happens in one transaction.
-func (s *Store) UpdateGame(ctx context.Context, id int64, change func(*GameFields) error) (Game, error) {
+func (s *Store) UpdateGame(ctx context.Context, userID, id int64, change func(*GameFields) error) (Game, error) {
 	var game Game
 	err := s.inTx(ctx, func(q *sqlc.Queries) error {
-		row, err := q.GetGameForUpdate(ctx, id)
+		row, err := q.GetGameForUpdate(ctx, sqlc.GetGameForUpdateParams{ID: id, UserID: userID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -113,6 +115,7 @@ func (s *Store) UpdateGame(ctx context.Context, id int64, change func(*GameField
 
 		if _, err := q.UpdateGame(ctx, sqlc.UpdateGameParams{
 			ID:                id,
+			UserID:            userID,
 			Name:              fields.Name,
 			CoverUrl:          fields.CoverURL,
 			ReleaseYear:       convert[int16](fields.ReleaseYear),
@@ -127,16 +130,16 @@ func (s *Store) UpdateGame(ctx context.Context, id int64, change func(*GameField
 		if err := setGenres(ctx, q, id, fields.GenreIDs); err != nil {
 			return err
 		}
-		game, err = getGame(ctx, q, id)
+		game, err = getGame(ctx, q, userID, id)
 		return err
 	})
 	return game, err
 }
 
-// DeleteGame removes a game along with its playthroughs and their notes. It
+// DeleteGame removes one of the user's games along with its playthroughs and their notes. It
 // returns ErrNotFound if there is no such game.
-func (s *Store) DeleteGame(ctx context.Context, id int64) error {
-	deleted, err := s.queries.DeleteGame(ctx, id)
+func (s *Store) DeleteGame(ctx context.Context, userID, id int64) error {
+	deleted, err := s.queries.DeleteGame(ctx, sqlc.DeleteGameParams{ID: id, UserID: userID})
 	if err != nil {
 		return fmt.Errorf("delete game: %w", err)
 	}
@@ -146,8 +149,8 @@ func (s *Store) DeleteGame(ctx context.Context, id int64) error {
 	return nil
 }
 
-func getGame(ctx context.Context, q *sqlc.Queries, id int64) (Game, error) {
-	row, err := q.GetGame(ctx, id)
+func getGame(ctx context.Context, q *sqlc.Queries, userID, id int64) (Game, error) {
+	row, err := q.GetGame(ctx, sqlc.GetGameParams{ID: id, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Game{}, ErrNotFound
 	}
