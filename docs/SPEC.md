@@ -56,7 +56,7 @@ It can be filtered by genre, platform, status, year started and year completed.
 
 ## 3. Architecture
 
-The system is split into separate services from the start.
+The system is split into separate services from the start. [ARCHITECTURE.md](ARCHITECTURE.md) has diagrams of the services, the insides of tracker-service and the web app, login, adding a game from IGDB, and the database.
 
 ```
  ┌──────────┐   HTTP/JSON    ┌───────────────────┐   HTTP/JSON   ┌───────────────┐   HTTPS   ┌──────────┐
@@ -99,13 +99,11 @@ The data is split in two:
 
 This replaces the original design, which put dates, rating and notes on the `games` table.
 
-```
-users 1───* playthroughs *───1 games *───* genres
-              │      │                (via game_genres)
-              *      *
-              1      1
-      platforms    playthrough_notes (many per playthrough)
-```
+- A user has many games, many playthroughs and many sessions.
+- A game has many playthroughs, and many genres (through `game_genres`).
+- A playthrough has one platform and many notes.
+
+[ARCHITECTURE.md](ARCHITECTURE.md#6-the-database) draws these as a diagram.
 
 ```sql
 CREATE TABLE users (

@@ -3,6 +3,7 @@
 A personal video game tracker, built to learn full-stack development with Go and React.
 
 - Spec and roadmap: [docs/SPEC.md](docs/SPEC.md)
+- Architecture diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Run it locally
 
